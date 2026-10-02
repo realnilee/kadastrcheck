@@ -1,0 +1,161 @@
+"""Клиент Overpass API (OpenStreetMap) — бесплатный, без ключа. Используется для
+геометрии застройки/дорог/остановок и как запасной источник точек интереса, когда
+нет ключа 2ГИС.
+"""
+
+import asyncio
+
+import httpx
+
+from . import geo_utils
+
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+# Overpass отклоняет запросы без внятного User-Agent (политика использования требует
+# идентификации клиента) — без заголовка сервер возвращает 406.
+_HEADERS = {"User-Agent": "location-analyzer-mvp/1.0"}
+# Публичный overpass-api.de жёстко ограничивает число одновременных запросов с одного
+# клиента (иначе отдаёт 429/504) — один анализ делает 5 запросов, поэтому сериализуем их.
+_SEMAPHORE = asyncio.Semaphore(2)
+
+
+class OsmError(Exception):
+    pass
+
+
+async def _run(query: str) -> dict:
+    last_error: Exception | None = None
+    for attempt in range(3):
+        try:
+            async with _SEMAPHORE:
+                async with httpx.AsyncClient(timeout=60) as client:
+                    resp = await client.post(OVERPASS_URL, data={"data": query}, headers=_HEADERS)
+            if resp.status_code == 200:
+                return resp.json()
+            if resp.status_code in (429, 504):
+                last_error = OsmError(f"Overpass перегружен (статус {resp.status_code}), повтор...")
+                await asyncio.sleep(1.5 * (attempt + 1))
+                continue
+            raise OsmError(f"Overpass вернул статус {resp.status_code}: {resp.text[:200]}")
+        except httpx.HTTPError as e:
+            last_error = OsmError(f"Overpass недоступен: {e}")
+            await asyncio.sleep(1.5 * (attempt + 1))
+    raise last_error or OsmError("Overpass: неизвестная ошибка")
+
+
+RESIDENTIAL_BUILDING_VALUES = {
+    "apartments", "house", "residential", "terrace", "semidetached_house", "dormitory",
+}
+ROAD_HIGHWAY_VALUES = {
+    "primary", "secondary", "tertiary", "residential", "living_street", "pedestrian", "footway",
+}
+
+
+def _parse_levels(raw: str | None) -> int:
+    try:
+        return max(1, int(float(raw)))
+    except (TypeError, ValueError):
+        return 3
+
+
+async def fetch_area_data(lat: float, lng: float, radius_m: int) -> dict:
+    """Застройка, офисы, остановки и дороги — одним запросом вместо четырёх отдельных
+    round-trip'ов, чтобы не упираться в лимит одновременных запросов публичного Overpass
+    (который и был причиной ~80-секундных задержек при последовательных запросах)."""
+    query = f"""
+    [out:json][timeout:40];
+    (
+      way["building"~"^(apartments|house|residential|terrace|semidetached_house|dormitory)$"]
+        (around:{radius_m},{lat},{lng});
+    )->.residential;
+    (
+      way["building"="office"](around:{radius_m},{lat},{lng});
+      way["office"](around:{radius_m},{lat},{lng});
+      node["office"](around:{radius_m},{lat},{lng});
+    )->.offices;
+    (
+      node["highway"="bus_stop"](around:{radius_m},{lat},{lng});
+      node["railway"="tram_stop"](around:{radius_m},{lat},{lng});
+      node["station"="subway"](around:{radius_m},{lat},{lng});
+      node["railway"="station"](around:{radius_m},{lat},{lng});
+    )->.transit;
+    (
+      way["highway"~"^(primary|secondary|tertiary|residential|living_street|pedestrian|footway)$"]
+        (around:{radius_m},{lat},{lng});
+    )->.roads;
+    .residential out geom;
+    .offices out center;
+    .transit out;
+    .roads out geom;
+    """
+    data = await _run(query)
+
+    buildings: list[dict] = []
+    offices: list[dict] = []
+    transit: list[dict] = []
+    road_length_m = 0.0
+
+    for el in data.get("elements", []):
+        tags = el.get("tags", {})
+
+        if tags.get("building") in RESIDENTIAL_BUILDING_VALUES:
+            geom = el.get("geometry")
+            if geom and len(geom) >= 3:
+                coords = [(pt["lat"], pt["lon"]) for pt in geom]
+                area = geo_utils.polygon_area_m2(coords, lat, lng)
+                buildings.append({"footprint_area_m2": area, "levels": _parse_levels(tags.get("building:levels"))})
+
+        elif "office" in tags or tags.get("building") == "office":
+            if el["type"] == "node":
+                center = {"lat": el["lat"], "lon": el["lon"]}
+            else:
+                center = el.get("center")
+            if center:
+                offices.append({"name": tags.get("name", "Офис"), "lat": center["lat"], "lng": center["lon"]})
+
+        elif tags.get("highway") == "bus_stop" or tags.get("railway") in ("tram_stop", "station") or tags.get("station") == "subway":
+            if el["type"] == "node":
+                transit.append({"name": tags.get("name", "Остановка"), "lat": el["lat"], "lng": el["lon"]})
+
+        elif tags.get("highway") in ROAD_HIGHWAY_VALUES:
+            geom = el.get("geometry")
+            if geom and len(geom) >= 2:
+                for a, b in zip(geom, geom[1:]):
+                    road_length_m += geo_utils.haversine_distance_m(a["lat"], a["lon"], b["lat"], b["lon"])
+
+    return {"buildings": buildings, "offices": offices, "transit": transit, "road_length_m": road_length_m}
+
+
+async def fetch_poi_by_tags(lat: float, lng: float, radius_m: int, tags: list[tuple[str, str]]) -> list[dict]:
+    clauses = []
+    for key, value in tags:
+        if value == "*":
+            clauses.append(f'node["{key}"](around:{radius_m},{lat},{lng});')
+            clauses.append(f'way["{key}"](around:{radius_m},{lat},{lng});')
+        else:
+            clauses.append(f'node["{key}"="{value}"](around:{radius_m},{lat},{lng});')
+            clauses.append(f'way["{key}"="{value}"](around:{radius_m},{lat},{lng});')
+    query = f"""
+    [out:json][timeout:25];
+    (
+      {" ".join(clauses)}
+    );
+    out center;
+    """
+    data = await _run(query)
+    results = []
+    for el in data.get("elements", []):
+        if el["type"] == "node":
+            lat_v, lng_v = el["lat"], el["lon"]
+        else:
+            center = el.get("center")
+            if not center:
+                continue
+            lat_v, lng_v = center["lat"], center["lon"]
+        results.append(
+            {
+                "name": el.get("tags", {}).get("name") or el.get("tags", {}).get("shop") or el.get("tags", {}).get("amenity") or "Точка",
+                "lat": lat_v,
+                "lng": lng_v,
+            }
+        )
+    return results

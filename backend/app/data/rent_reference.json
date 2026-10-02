@@ -1,0 +1,19 @@
+{
+  "_note": "Ориентировочные средние ставки аренды коммерческих помещений стрит-ретейла, руб/м2/месяц. Это ПРИБЛИЗИТЕЛЬНЫЕ справочные цифры для MVP, не биржевые данные — пользователь может задать rent_override_per_m2 вручную для конкретной локации.",
+  "moscow_districts": [
+    { "district_keyword": "Отрадное", "rent_per_m2_month": 2500 },
+    { "district_keyword": "Бибирево", "rent_per_m2_month": 2200 },
+    { "district_keyword": "Марьина Роща", "rent_per_m2_month": 3200 },
+    { "district_keyword": "Хамовники", "rent_per_m2_month": 7500 },
+    { "district_keyword": "Пресненский", "rent_per_m2_month": 8000 },
+    { "district_keyword": "Тверской", "rent_per_m2_month": 9000 },
+    { "district_keyword": "Арбат", "rent_per_m2_month": 9500 },
+    { "district_keyword": "South-Butovo", "rent_per_m2_month": 1900 },
+    { "district_keyword": "Бутово", "rent_per_m2_month": 1900 },
+    { "district_keyword": "Люблино", "rent_per_m2_month": 2100 },
+    { "district_keyword": "Митино", "rent_per_m2_month": 2000 },
+    { "district_keyword": "Кузьминки", "rent_per_m2_month": 2100 }
+  ],
+  "moscow_citywide_default": 2800,
+  "other_city_default": 1200
+}
