@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as LeafletMap, Circle, CircleMarker } from "leaflet";
 import type { MapPointDto, PointCategory } from "@/lib/types";
 
@@ -26,6 +26,7 @@ interface Props {
 }
 
 const ADDRESS_SEARCH_ZOOM = 16;
+const ALL_CATEGORIES: PointCategory[] = ["competitor", "infra", "transport", "office", "cadastre"];
 
 export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -37,6 +38,21 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
   const onMapClickRef = useRef(onMapClick);
   onMapClickRef.current = onMapClick;
   const lastFlyToTokenRef = useRef(flyToToken);
+  const [visibleCategories, setVisibleCategories] = useState<Set<PointCategory>>(new Set(ALL_CATEGORIES));
+
+  function toggleCategory(category: PointCategory) {
+    setVisibleCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+  }
+
+  const filteredPoints = useMemo(
+    () => points.filter((p) => visibleCategories.has(p.category)),
+    [points, visibleCategories]
+  );
 
   useEffect(() => {
     let destroyed = false;
@@ -112,7 +128,7 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
     if (!L || !map) return;
 
     markersRef.current.forEach((m) => m.remove());
-    markersRef.current = points.map((p) =>
+    markersRef.current = filteredPoints.map((p) =>
       L.circleMarker([p.lat, p.lng], {
         radius: 6,
         color: "#ffffff",
@@ -123,21 +139,30 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
         .bindTooltip(p.name)
         .addTo(map)
     );
-  }, [points]);
+  }, [filteredPoints]);
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-xl border border-slate-200">
       <div ref={containerRef} className="h-full w-full" />
       <div className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/90 p-2 text-xs shadow-md backdrop-blur-sm">
-        {LEGEND_ITEMS.map(([category, label]) => (
-          <div key={category} className="flex items-center gap-1.5 py-0.5">
-            <span
-              className="inline-block h-2.5 w-2.5 rounded-full border border-white"
-              style={{ backgroundColor: CATEGORY_COLOR[category] }}
-            />
-            <span className="text-slate-700">{label}</span>
-          </div>
-        ))}
+        {LEGEND_ITEMS.map(([category, label]) => {
+          const active = visibleCategories.has(category);
+          return (
+            <button
+              key={category}
+              type="button"
+              onClick={() => toggleCategory(category)}
+              className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-slate-100"
+              title={active ? "Скрыть на карте" : "Показать на карте"}
+            >
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-full border border-white"
+                style={{ backgroundColor: active ? CATEGORY_COLOR[category] : "#cbd5e1" }}
+              />
+              <span className={active ? "text-slate-700" : "text-slate-400 line-through"}>{label}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

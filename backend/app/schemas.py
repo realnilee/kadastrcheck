@@ -8,6 +8,7 @@ class AnalyzeRequest(BaseModel):
     lng: float
     radius_m: int = Field(ge=100, le=3000)
     business_type: str
+    custom_business_label: Optional[str] = None
     rent_override_per_m2: Optional[float] = None
     rentable_area_m2: Optional[float] = Field(default=None, gt=0)
     has_renovation: bool = False

@@ -8,6 +8,7 @@ export interface AnalyzeRequest {
   lng: number;
   radius_m: number;
   business_type: string;
+  custom_business_label?: string | null;
   rent_override_per_m2?: number | null;
   rentable_area_m2?: number | null;
   has_renovation?: boolean;

@@ -11,6 +11,7 @@ import type { AnalyzeResponse, BusinessType } from "@/lib/types";
 export default function Home() {
   const [businessTypes, setBusinessTypes] = useState<BusinessType[]>([]);
   const [businessType, setBusinessType] = useState("coffee");
+  const [customBusinessLabel, setCustomBusinessLabel] = useState("");
   const [radiusM, setRadiusM] = useState(500);
   const [rentOverride, setRentOverride] = useState("");
   const [rentableArea, setRentableArea] = useState("");
@@ -45,6 +46,7 @@ export default function Home() {
         lng: point.lng,
         radius_m: radiusM,
         business_type: businessType,
+        custom_business_label: customBusinessLabel.trim() || null,
         rent_override_per_m2: rentOverride ? Number(rentOverride) : null,
         rentable_area_m2: rentableArea ? Number(rentableArea) : null,
         has_renovation: hasRenovation,
@@ -70,6 +72,8 @@ export default function Home() {
             businessTypes={businessTypes}
             businessType={businessType}
             onBusinessTypeChange={setBusinessType}
+            customBusinessLabel={customBusinessLabel}
+            onCustomBusinessLabelChange={setCustomBusinessLabel}
             radiusM={radiusM}
             onRadiusChange={setRadiusM}
             rentOverride={rentOverride}

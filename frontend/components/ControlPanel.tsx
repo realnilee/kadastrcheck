@@ -7,6 +7,8 @@ interface Props {
   businessTypes: BusinessType[];
   businessType: string;
   onBusinessTypeChange: (v: string) => void;
+  customBusinessLabel: string;
+  onCustomBusinessLabelChange: (v: string) => void;
   radiusM: number;
   onRadiusChange: (v: number) => void;
   rentOverride: string;
@@ -28,6 +30,8 @@ export function ControlPanel({
   businessTypes,
   businessType,
   onBusinessTypeChange,
+  customBusinessLabel,
+  onCustomBusinessLabelChange,
   radiusM,
   onRadiusChange,
   rentOverride,
@@ -54,6 +58,23 @@ export function ControlPanel({
             </option>
           ))}
         </select>
+      </div>
+
+      <div>
+        <label className="mb-1 block text-sm font-medium text-slate-700">
+          Свой вариант типа бизнеса (необязательно)
+        </label>
+        <input
+          type="text"
+          placeholder="напр. зоомагазин, веганская кофейня"
+          className={inputClass}
+          value={customBusinessLabel}
+          onChange={(e) => onCustomBusinessLabelChange(e.target.value)}
+        />
+        <p className="mt-1 text-xs text-slate-400">
+          Если заполнено — переопределяет выбор выше. Теги для поиска конкурентов подбирает Ollama,
+          точность ниже, чем у готовых типов.
+        </p>
       </div>
 
       <div>

@@ -22,9 +22,12 @@ class OsmError(Exception):
     pass
 
 
+_MAX_ATTEMPTS = 5
+
+
 async def _run(query: str) -> dict:
     last_error: Exception | None = None
-    for attempt in range(3):
+    for attempt in range(_MAX_ATTEMPTS):
         try:
             async with _SEMAPHORE:
                 async with httpx.AsyncClient(timeout=60) as client:
@@ -33,12 +36,14 @@ async def _run(query: str) -> dict:
                 return resp.json()
             if resp.status_code in (429, 504):
                 last_error = OsmError(f"Overpass перегружен (статус {resp.status_code}), повтор...")
-                await asyncio.sleep(1.5 * (attempt + 1))
+                if attempt < _MAX_ATTEMPTS - 1:
+                    await asyncio.sleep(min(3 * (attempt + 1), 15))
                 continue
             raise OsmError(f"Overpass вернул статус {resp.status_code}: {resp.text[:200]}")
         except httpx.HTTPError as e:
             last_error = OsmError(f"Overpass недоступен: {e}")
-            await asyncio.sleep(1.5 * (attempt + 1))
+            if attempt < _MAX_ATTEMPTS - 1:
+                await asyncio.sleep(min(3 * (attempt + 1), 15))
     raise last_error or OsmError("Overpass: неизвестная ошибка")
 
 
@@ -69,9 +74,11 @@ async def fetch_area_data(lat: float, lng: float, radius_m: int) -> dict:
     )->.residential;
     (
       way["building"="office"](around:{radius_m},{lat},{lng});
+    )->.office_buildings;
+    (
       way["office"](around:{radius_m},{lat},{lng});
       node["office"](around:{radius_m},{lat},{lng});
-    )->.offices;
+    )->.office_points;
     (
       node["highway"="bus_stop"](around:{radius_m},{lat},{lng});
       node["railway"="tram_stop"](around:{radius_m},{lat},{lng});
@@ -83,14 +90,16 @@ async def fetch_area_data(lat: float, lng: float, radius_m: int) -> dict:
         (around:{radius_m},{lat},{lng});
     )->.roads;
     .residential out geom;
-    .offices out center;
+    .office_buildings out geom;
+    .office_points out center;
     .transit out;
     .roads out geom;
     """
     data = await _run(query)
 
     buildings: list[dict] = []
-    offices: list[dict] = []
+    office_buildings: list[dict] = []
+    office_points: list[dict] = []
     transit: list[dict] = []
     road_length_m = 0.0
 
@@ -104,13 +113,22 @@ async def fetch_area_data(lat: float, lng: float, radius_m: int) -> dict:
                 area = geo_utils.polygon_area_m2(coords, lat, lng)
                 buildings.append({"footprint_area_m2": area, "levels": _parse_levels(tags.get("building:levels"))})
 
-        elif "office" in tags or tags.get("building") == "office":
+        elif tags.get("building") == "office":
+            geom = el.get("geometry")
+            if geom and len(geom) >= 3:
+                coords = [(pt["lat"], pt["lon"]) for pt in geom]
+                area = geo_utils.polygon_area_m2(coords, lat, lng)
+                office_buildings.append(
+                    {"footprint_area_m2": area, "levels": _parse_levels(tags.get("building:levels"))}
+                )
+
+        elif "office" in tags:
             if el["type"] == "node":
                 center = {"lat": el["lat"], "lon": el["lon"]}
             else:
                 center = el.get("center")
             if center:
-                offices.append({"name": tags.get("name", "Офис"), "lat": center["lat"], "lng": center["lon"]})
+                office_points.append({"name": tags.get("name", "Офис"), "lat": center["lat"], "lng": center["lon"]})
 
         elif tags.get("highway") == "bus_stop" or tags.get("railway") in ("tram_stop", "station") or tags.get("station") == "subway":
             if el["type"] == "node":
@@ -122,7 +140,13 @@ async def fetch_area_data(lat: float, lng: float, radius_m: int) -> dict:
                 for a, b in zip(geom, geom[1:]):
                     road_length_m += geo_utils.haversine_distance_m(a["lat"], a["lon"], b["lat"], b["lon"])
 
-    return {"buildings": buildings, "offices": offices, "transit": transit, "road_length_m": road_length_m}
+    return {
+        "buildings": buildings,
+        "office_buildings": office_buildings,
+        "office_points": office_points,
+        "transit": transit,
+        "road_length_m": road_length_m,
+    }
 
 
 async def fetch_poi_by_tags(lat: float, lng: float, radius_m: int, tags: list[tuple[str, str]]) -> list[dict]:

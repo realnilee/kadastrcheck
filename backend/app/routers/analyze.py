@@ -5,14 +5,20 @@ from fastapi import APIRouter, HTTPException
 
 from .. import config, db, schemas
 from ..business_types import BUSINESS_TYPES, INFRA_OSM_TAGS, INFRA_QUERIES
-from ..services import cadastre_client, gis2_client, llm_analysis, osm_client, population, rent_estimator, scoring
+from ..services import (
+    business_type_resolver,
+    cadastre_client,
+    gis2_client,
+    llm_analysis,
+    osm_client,
+    population,
+    rent_estimator,
+    scoring,
+)
 from ..services.geo_utils import haversine_distance_m
 
 router = APIRouter()
 
-# Ориентировочная численность сотрудников на одно офисное здание — эвристика для оценки
-# офисной аудитории, т.к. Overpass отдаёт только точки/контуры офисов без этажности.
-AVG_EMPLOYEES_PER_OFFICE_BUILDING = 80
 # Условный буфер на депозит + первый месяц аренды при оценке стартовых расходов.
 RENT_BUFFER_MONTHS = 2
 # Если помещение уже с отделкой, считаем только мебель/оборудование — доля от полной
@@ -55,15 +61,28 @@ async def _infra_points(lat: float, lng: float, radius_m: int):
 
 @router.post("/analyze", response_model=schemas.AnalyzeResponse)
 async def analyze(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
-    bt = BUSINESS_TYPES.get(req.business_type)
-    if not bt:
-        raise HTTPException(status_code=400, detail=f"Неизвестный тип бизнеса: {req.business_type}")
+    warnings: list[str] = []
+    custom_label = (req.custom_business_label or "").strip()
+
+    if custom_label:
+        try:
+            bt = await business_type_resolver.resolve_custom_business_type(custom_label)
+        except business_type_resolver.BusinessResolverError as e:
+            warnings.append(
+                f"Не удалось распознать свой тип бизнеса через Ollama ({e}) — "
+                "использован ближайший готовый тип из списка."
+            )
+            bt = BUSINESS_TYPES.get(req.business_type) or next(iter(BUSINESS_TYPES.values()))
+    else:
+        bt = BUSINESS_TYPES.get(req.business_type)
+        if not bt:
+            raise HTTPException(status_code=400, detail=f"Неизвестный тип бизнеса: {req.business_type}")
 
     cache_key = db.make_cache_key(
         req.lat,
         req.lng,
         req.radius_m,
-        req.business_type,
+        custom_label or req.business_type,
         req.rent_override_per_m2,
         req.rentable_area_m2,
         req.has_renovation,
@@ -73,13 +92,18 @@ async def analyze(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
         cached["cached"] = True
         return schemas.AnalyzeResponse(**cached)
 
-    warnings: list[str] = []
     if not config.GIS2_API_KEY:
         warnings.append(
             "Ключ 2ГИС не задан — точки организаций взяты из OSM и могут быть неполными для РФ."
         )
 
-    empty_area_data = {"buildings": [], "offices": [], "transit": [], "road_length_m": 0.0}
+    empty_area_data = {
+        "buildings": [],
+        "office_buildings": [],
+        "office_points": [],
+        "transit": [],
+        "road_length_m": 0.0,
+    }
     (
         area_data,
         (competitor_places, competitors_source),
@@ -107,13 +131,14 @@ async def analyze(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
         ),
     )
     buildings = area_data["buildings"]
-    offices = area_data["offices"]
+    office_buildings = area_data["office_buildings"]
+    office_points = area_data["office_points"]
     transit = area_data["transit"]
     road_length_m = area_data["road_length_m"]
 
     population_estimate, residential_buildings_count = population.estimate_population(buildings)
-    office_buildings_count = len(offices)
-    office_audience_estimate = office_buildings_count * AVG_EMPLOYEES_PER_OFFICE_BUILDING
+    office_buildings_count = len(office_buildings) + len(office_points)
+    office_audience_estimate = population.estimate_office_audience(office_buildings, len(office_points))
 
     area_km2 = math.pi * (req.radius_m / 1000) ** 2
     competitors_count = len(competitor_places)
@@ -175,7 +200,7 @@ async def analyze(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
         points.append(_to_map_point(p, req.lat, req.lng, "infra", _normalize_source(infra_source)))
     for p in transit:
         points.append(_to_map_point(p, req.lat, req.lng, "transport", "osm"))
-    for p in offices:
+    for p in office_points:
         points.append(_to_map_point(p, req.lat, req.lng, "office", "osm"))
     for p in cadastre_objects or []:
         points.append(_to_map_point(p, req.lat, req.lng, "cadastre", "nspd"))

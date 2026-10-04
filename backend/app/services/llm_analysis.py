@@ -32,10 +32,11 @@ async def generate_summary(context: dict) -> str:
         "stream": False,
     }
     try:
-        async with httpx.AsyncClient(timeout=120) as client:
+        async with httpx.AsyncClient(timeout=180) as client:
             resp = await client.post(f"{config.OLLAMA_HOST}/api/generate", json=payload)
     except httpx.HTTPError as e:
-        raise OllamaError(f"Не удалось связаться с Ollama ({config.OLLAMA_HOST}): {e}") from e
+        detail = str(e) or type(e).__name__
+        raise OllamaError(f"Не удалось связаться с Ollama ({config.OLLAMA_HOST}): {detail}") from e
 
     if resp.status_code != 200:
         raise OllamaError(f"Ollama вернула статус {resp.status_code}: {resp.text[:200]}")
