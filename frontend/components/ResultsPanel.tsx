@@ -1,5 +1,30 @@
+import ReactMarkdown from "react-markdown";
 import type { AnalyzeResponse } from "@/lib/types";
 import { MetricCard } from "./MetricCard";
+
+const markdownComponents = {
+  h1: (props: React.ComponentPropsWithoutRef<"h2">) => (
+    <h2 className="mb-1.5 mt-3 text-sm font-semibold text-slate-900 first:mt-0" {...props} />
+  ),
+  h2: (props: React.ComponentPropsWithoutRef<"h2">) => (
+    <h2 className="mb-1.5 mt-3 text-sm font-semibold text-slate-900 first:mt-0" {...props} />
+  ),
+  h3: (props: React.ComponentPropsWithoutRef<"h3">) => (
+    <h3 className="mb-1 mt-3 text-sm font-semibold text-slate-800 first:mt-0" {...props} />
+  ),
+  p: (props: React.ComponentPropsWithoutRef<"p">) => (
+    <p className="mb-2 text-sm leading-relaxed text-slate-700 last:mb-0" {...props} />
+  ),
+  ul: (props: React.ComponentPropsWithoutRef<"ul">) => (
+    <ul className="mb-2 list-disc space-y-0.5 pl-5 text-sm leading-relaxed text-slate-700" {...props} />
+  ),
+  ol: (props: React.ComponentPropsWithoutRef<"ol">) => (
+    <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-sm leading-relaxed text-slate-700" {...props} />
+  ),
+  strong: (props: React.ComponentPropsWithoutRef<"strong">) => (
+    <strong className="font-semibold text-slate-900" {...props} />
+  ),
+};
 
 const fmt = new Intl.NumberFormat("ru-RU");
 
@@ -76,9 +101,9 @@ export function ResultsPanel({ data }: { data: AnalyzeResponse }) {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="select-none cursor-default rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h3 className="mb-2 text-sm font-semibold text-slate-800">AI-резюме локации</h3>
-        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{data.llm_summary}</p>
+        <ReactMarkdown components={markdownComponents}>{data.llm_summary}</ReactMarkdown>
       </div>
     </div>
   );
