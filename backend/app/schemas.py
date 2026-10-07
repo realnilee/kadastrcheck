@@ -21,6 +21,10 @@ class MapPoint(BaseModel):
     category: Literal["competitor", "infra", "transport", "office", "cadastre"]
     source: Literal["2gis", "osm", "nspd"]
     distance_m: Optional[float] = None
+    # Рейтинг 2ГИС (0-5) и число отзывов — только для source="2gis". Это НЕ финансовые
+    # показатели (выручка/прибыль заведений недоступны ни в одном открытом API).
+    rating: Optional[float] = None
+    review_count: Optional[int] = None
 
 
 class Metrics(BaseModel):

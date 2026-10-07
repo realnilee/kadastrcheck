@@ -213,6 +213,12 @@ async def analyze(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
             "менее полный источник для РФ."
         )
 
+    top_competitors = sorted(
+        (c for c in competitor_places if c.get("review_count")),
+        key=lambda c: c["review_count"],
+        reverse=True,
+    )[:5]
+
     llm_summary = ""
     try:
         llm_summary = await llm_analysis.generate_summary(
@@ -222,6 +228,7 @@ async def analyze(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
                 "radius_m": req.radius_m,
                 "business_label": bt.label,
                 "data_source_note": "2ГИС" if competitors_source == "2gis" else "OpenStreetMap (без ключа 2ГИС)",
+                "top_competitors": top_competitors,
                 **metrics.model_dump(),
             }
         )
@@ -271,4 +278,6 @@ def _to_map_point(p: dict, origin_lat: float, origin_lng: float, category: str, 
         category=category,
         source=source,
         distance_m=round(dist, 1),
+        rating=p.get("rating"),
+        review_count=p.get("review_count"),
     )

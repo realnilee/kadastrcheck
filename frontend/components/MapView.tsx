@@ -128,17 +128,18 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
     if (!L || !map) return;
 
     markersRef.current.forEach((m) => m.remove());
-    markersRef.current = filteredPoints.map((p) =>
-      L.circleMarker([p.lat, p.lng], {
+    markersRef.current = filteredPoints.map((p) => {
+      const ratingSuffix = p.rating ? ` — ${p.rating}★ (${p.review_count ?? 0} отзывов)` : "";
+      return L.circleMarker([p.lat, p.lng], {
         radius: 6,
         color: "#ffffff",
         weight: 1.5,
         fillColor: CATEGORY_COLOR[p.category],
         fillOpacity: 0.95,
       })
-        .bindTooltip(p.name)
-        .addTo(map)
-    );
+        .bindTooltip(`${p.name}${ratingSuffix}`)
+        .addTo(map);
+    });
   }, [filteredPoints]);
 
   return (

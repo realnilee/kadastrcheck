@@ -24,6 +24,8 @@ export interface MapPointDto {
   category: PointCategory;
   source: PointSource;
   distance_m?: number | null;
+  rating?: number | null;
+  review_count?: number | null;
 }
 
 export type RentSource = "reference_table" | "user_override" | "citywide_default";

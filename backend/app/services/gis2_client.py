@@ -43,7 +43,7 @@ async def search_places(lat: float, lng: float, radius_m: int, query: str, limit
                 "key": config.GIS2_API_KEY,
                 "page_size": MAX_PAGE_SIZE,
                 "page": page,
-                "fields": "items.point,items.name,items.address_name",
+                "fields": "items.point,items.name,items.address_name,items.reviews",
             }
             resp = await client.get(BASE_URL, params=params)
 
@@ -65,12 +65,18 @@ async def search_places(lat: float, lng: float, radius_m: int, query: str, limit
                 point = item.get("point")
                 if not point:
                     continue
+                reviews = item.get("reviews") or {}
                 results.append(
                     {
                         "name": item.get("name", query),
                         "lat": point["lat"],
                         "lng": point["lon"],
                         "address": item.get("address_name", ""),
+                        # rating/review_count — агрегированная оценка 2ГИС (general_rating),
+                        # не финансовые показатели (выручка/прибыль недоступны ни в одном
+                        # открытом или коммерческом картографическом API).
+                        "rating": reviews.get("general_rating") or None,
+                        "review_count": reviews.get("general_review_count") or None,
                     }
                 )
 

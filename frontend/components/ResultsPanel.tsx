@@ -36,6 +36,10 @@ const RENT_SOURCE_LABEL: Record<string, string> = {
 
 export function ResultsPanel({ data }: { data: AnalyzeResponse }) {
   const m = data.metrics;
+  const ratedCompetitors = data.points
+    .filter((p) => p.category === "competitor" && p.rating)
+    .sort((a, b) => (b.review_count ?? 0) - (a.review_count ?? 0))
+    .slice(0, 5);
 
   return (
     <div className="flex flex-col gap-4">
@@ -100,6 +104,25 @@ export function ResultsPanel({ data }: { data: AnalyzeResponse }) {
           />
         )}
       </div>
+
+      {ratedCompetitors.length > 0 && (
+        <div className="select-none cursor-default rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h3 className="mb-2 text-sm font-semibold text-slate-800">Заметные конкуренты рядом</h3>
+          <ul className="space-y-1.5">
+            {ratedCompetitors.map((c, i) => (
+              <li key={i} className="flex items-center justify-between text-sm text-slate-700">
+                <span className="truncate pr-2">{c.name}</span>
+                <span className="shrink-0 whitespace-nowrap text-slate-500">
+                  {c.rating}★ ({c.review_count ?? 0})
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-slate-400">
+            Рейтинг и отзывы из 2ГИС — не финансовые показатели, выручка/прибыль конкурентов нигде не публикуются.
+          </p>
+        </div>
+      )}
 
       <div className="select-none cursor-default rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h3 className="mb-2 text-sm font-semibold text-slate-800">AI-резюме локации</h3>
