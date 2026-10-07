@@ -18,46 +18,67 @@ class Gis2Error(Exception):
 
 
 # Тарифный план многих ключей 2ГИС (включая пробные) ограничивает page_size
-# диапазоном 1-10 — большие значения API отклоняет с ошибкой 400.
+# диапазоном 1-10 — большие значения API отклоняет с ошибкой 400. Пагинируем через
+# параметр page, чтобы получать не только первую "страницу" из 10 объектов: в плотных
+# районах (типа Китай-города) результатов на один запрос легко бывает 20-50+.
 MAX_PAGE_SIZE = 10
+# Жёсткий потолок на число страниц — защита от неожиданно огромных выдач (сотни
+# объектов) и от лишней нагрузки на API при каждом анализе.
+MAX_PAGES = 10
 
 
-async def search_places(lat: float, lng: float, radius_m: int, query: str, limit: int = MAX_PAGE_SIZE) -> list[dict]:
+async def search_places(lat: float, lng: float, radius_m: int, query: str, limit: int | None = None) -> list[dict]:
     if not config.GIS2_API_KEY:
         raise Gis2Error("GIS2_API_KEY не задан")
 
-    params = {
-        "q": query,
-        "point": f"{lng},{lat}",
-        "radius": radius_m,
-        "key": config.GIS2_API_KEY,
-        "page_size": min(limit, MAX_PAGE_SIZE),
-        "fields": "items.point,items.name,items.address_name",
-    }
+    results: list[dict] = []
+    page = 1
 
     async with httpx.AsyncClient(timeout=10) as client:
-        resp = await client.get(BASE_URL, params=params)
-
-    if resp.status_code != 200:
-        raise Gis2Error(f"2GIS вернул статус {resp.status_code}: {resp.text[:200]}")
-
-    data = resp.json()
-    meta = data.get("meta", {})
-    if meta.get("code") not in (200, None):
-        raise Gis2Error(f"2GIS API error: {meta}")
-
-    items = data.get("result", {}).get("items", [])
-    results = []
-    for item in items:
-        point = item.get("point")
-        if not point:
-            continue
-        results.append(
-            {
-                "name": item.get("name", query),
-                "lat": point["lat"],
-                "lng": point["lon"],
-                "address": item.get("address_name", ""),
+        while True:
+            params = {
+                "q": query,
+                "point": f"{lng},{lat}",
+                "radius": radius_m,
+                "key": config.GIS2_API_KEY,
+                "page_size": MAX_PAGE_SIZE,
+                "page": page,
+                "fields": "items.point,items.name,items.address_name",
             }
-        )
+            resp = await client.get(BASE_URL, params=params)
+
+            if resp.status_code != 200:
+                raise Gis2Error(f"2GIS вернул статус {resp.status_code}: {resp.text[:200]}")
+
+            data = resp.json()
+            meta = data.get("meta", {})
+            if meta.get("code") not in (200, None):
+                # itemNotFound на первой странице значит "ничего не нашлось" — это не
+                # ошибка; на последующих страницах означает, что страницы закончились.
+                if meta.get("error", {}).get("type") == "itemNotFound":
+                    break
+                raise Gis2Error(f"2GIS API error: {meta}")
+
+            result = data.get("result", {})
+            items = result.get("items", [])
+            for item in items:
+                point = item.get("point")
+                if not point:
+                    continue
+                results.append(
+                    {
+                        "name": item.get("name", query),
+                        "lat": point["lat"],
+                        "lng": point["lon"],
+                        "address": item.get("address_name", ""),
+                    }
+                )
+
+            total = result.get("total", len(results))
+            if limit is not None and len(results) >= limit:
+                return results[:limit]
+            if len(results) >= total or not items or page >= MAX_PAGES:
+                break
+            page += 1
+
     return results
