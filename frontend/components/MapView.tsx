@@ -143,9 +143,9 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
   }, [filteredPoints]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-xl border border-slate-200">
+    <div className="relative h-full w-full overflow-hidden border border-slate-200">
       <div ref={containerRef} className="h-full w-full" />
-      <div className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/90 p-2 text-xs shadow-md backdrop-blur-sm">
+      <div className="absolute bottom-3 left-3 z-[1000] border border-slate-200 bg-white p-1.5 text-[12px]">
         {LEGEND_ITEMS.map(([category, label]) => {
           const active = visibleCategories.has(category);
           return (
@@ -153,11 +153,11 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
               key={category}
               type="button"
               onClick={() => toggleCategory(category)}
-              className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-slate-100"
+              className="flex w-full cursor-pointer items-center gap-2 px-1.5 py-1 text-left transition-colors hover:bg-slate-50"
               title={active ? "Скрыть на карте" : "Показать на карте"}
             >
               <span
-                className="inline-block h-2.5 w-2.5 rounded-full border border-white"
+                className="inline-block h-2 w-2 shrink-0"
                 style={{ backgroundColor: active ? CATEGORY_COLOR[category] : "#cbd5e1" }}
               />
               <span className={active ? "text-slate-700" : "text-slate-400 line-through"}>{label}</span>

@@ -60,14 +60,23 @@ export default function Home() {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-slate-50">
-      <header className="border-b border-slate-200 bg-white px-6 py-3">
-        <h1 className="text-lg font-semibold text-slate-900">Оценка локации для офлайн-бизнеса</h1>
-        <p className="text-sm text-slate-500">Кликните на карту или найдите адрес, чтобы выбрать точку и запустить анализ</p>
+    <div className="flex h-screen flex-col bg-white">
+      <header className="flex items-center gap-3 border-b border-slate-200 px-6 py-4">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-[13px] font-semibold text-white">
+          Л
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-[15px] font-semibold leading-none tracking-tight text-slate-900">
+            Оценка локации для офлайн-бизнеса
+          </h1>
+          <p className="mt-1 text-[13px] leading-none text-slate-500">
+            Кликните на карту или найдите адрес, чтобы начать
+          </p>
+        </div>
       </header>
 
-      <div className="grid flex-1 grid-cols-1 gap-4 overflow-hidden p-4 md:grid-cols-[380px_1fr]">
-        <div className="flex flex-col gap-4 overflow-y-auto">
+      <div className="grid flex-1 grid-cols-1 gap-px overflow-hidden bg-slate-200 md:grid-cols-[380px_1fr]">
+        <div className="flex flex-col gap-4 overflow-y-auto bg-white p-5">
           <ControlPanel
             businessTypes={businessTypes}
             businessType={businessType}
@@ -91,13 +100,13 @@ export default function Home() {
           {loading && <AnalysisProgress />}
 
           {error && (
-            <div className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>
+            <div className="border border-rose-200 bg-rose-50 px-3 py-2.5 text-[13px] text-rose-700">{error}</div>
           )}
 
           {result && !loading && <ResultsPanel data={result} />}
         </div>
 
-        <div className="min-h-[300px]">
+        <div className="min-h-[300px] bg-white p-5">
           <MapView
             point={point}
             radiusM={radiusM}

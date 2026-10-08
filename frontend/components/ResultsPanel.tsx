@@ -44,14 +44,16 @@ export function ResultsPanel({ data }: { data: AnalyzeResponse }) {
   return (
     <div className="flex flex-col gap-4">
       {data.data_quality.warnings.length > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
+        <div className="border border-amber-300 bg-amber-50 p-3 text-[12px] leading-snug text-amber-900">
           {data.data_quality.warnings.map((w, i) => (
-            <div key={i}>⚠ {w}</div>
+            <div key={i} className={i > 0 ? "mt-1.5" : undefined}>
+              {w}
+            </div>
           ))}
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-px border border-slate-200 bg-slate-200">
         <MetricCard
           label="Население в радиусе"
           value={`${fmt.format(m.population_estimate)} чел.`}
@@ -106,26 +108,28 @@ export function ResultsPanel({ data }: { data: AnalyzeResponse }) {
       </div>
 
       {ratedCompetitors.length > 0 && (
-        <div className="select-none cursor-default rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h3 className="mb-2 text-sm font-semibold text-slate-800">Заметные конкуренты рядом</h3>
-          <ul className="space-y-1.5">
+        <div className="select-none cursor-default border border-slate-200 p-4">
+          <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+            Заметные конкуренты рядом
+          </h3>
+          <ul className="divide-y divide-slate-100">
             {ratedCompetitors.map((c, i) => (
-              <li key={i} className="flex items-center justify-between text-sm text-slate-700">
-                <span className="truncate pr-2">{c.name}</span>
-                <span className="shrink-0 whitespace-nowrap text-slate-500">
-                  {c.rating}★ ({c.review_count ?? 0})
+              <li key={i} className="flex items-center justify-between gap-3 py-1.5 text-[13px] text-slate-700">
+                <span className="truncate">{c.name}</span>
+                <span className="shrink-0 whitespace-nowrap tabular-nums text-slate-500">
+                  {c.rating}★ · {c.review_count ?? 0}
                 </span>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-3 text-[11px] leading-snug text-slate-400">
             Рейтинг и отзывы из 2ГИС — не финансовые показатели, выручка/прибыль конкурентов нигде не публикуются.
           </p>
         </div>
       )}
 
-      <div className="select-none cursor-default rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h3 className="mb-2 text-sm font-semibold text-slate-800">AI-резюме локации</h3>
+      <div className="select-none cursor-default border border-slate-200 p-4">
+        <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wide text-slate-500">AI-резюме локации</h3>
         <ReactMarkdown components={markdownComponents}>{data.llm_summary}</ReactMarkdown>
       </div>
     </div>

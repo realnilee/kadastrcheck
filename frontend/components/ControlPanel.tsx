@@ -23,8 +23,24 @@ interface Props {
   onAddressSelect: (lat: number, lng: number, label: string) => void;
 }
 
-const inputClass =
-  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400";
+const fieldLabelTextClass = "text-[11px] font-medium uppercase tracking-wide text-slate-500";
+export const fieldLabelClass = `mb-1.5 block ${fieldLabelTextClass}`;
+export const inputClass =
+  "w-full border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-slate-900";
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className={fieldLabelClass}>{label}</label>
+      {children}
+      {hint && <p className="mt-1.5 text-[12px] leading-snug text-slate-400">{hint}</p>}
+    </div>
+  );
+}
+
+function Section({ children }: { children: React.ReactNode }) {
+  return <div className="flex flex-col gap-4 border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">{children}</div>;
+}
 
 export function ControlPanel({
   businessTypes,
@@ -46,95 +62,94 @@ export function ControlPanel({
   onAddressSelect,
 }: Props) {
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <AddressSearch onSelect={onAddressSelect} />
+    <div className="flex flex-col gap-4">
+      <Section>
+        <AddressSearch onSelect={onAddressSelect} />
+      </Section>
 
-      <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">Тип бизнеса</label>
-        <select className={inputClass} value={businessType} onChange={(e) => onBusinessTypeChange(e.target.value)}>
-          {businessTypes.map((bt) => (
-            <option key={bt.key} value={bt.key}>
-              {bt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Section>
+        <Field label="Тип бизнеса">
+          <select
+            className={`${inputClass} cursor-pointer`}
+            value={businessType}
+            onChange={(e) => onBusinessTypeChange(e.target.value)}
+          >
+            {businessTypes.map((bt) => (
+              <option key={bt.key} value={bt.key}>
+                {bt.label}
+              </option>
+            ))}
+          </select>
+        </Field>
 
-      <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">
-          Свой вариант типа бизнеса (необязательно)
+        <Field
+          label="Свой вариант (необязательно)"
+          hint="Если заполнено — переопределяет выбор выше. Теги для поиска конкурентов подбирает Ollama, точность ниже, чем у готовых типов."
+        >
+          <input
+            type="text"
+            placeholder="напр. зоомагазин, веганская кофейня"
+            className={inputClass}
+            value={customBusinessLabel}
+            onChange={(e) => onCustomBusinessLabelChange(e.target.value)}
+          />
+        </Field>
+      </Section>
+
+      <Section>
+        <div>
+          <div className="mb-1.5 flex items-baseline justify-between">
+            <span className={fieldLabelTextClass}>Радиус анализа</span>
+            <span className="text-[13px] font-semibold text-slate-900">{radiusM} м</span>
+          </div>
+          <input
+            type="range"
+            min={100}
+            max={3000}
+            step={50}
+            value={radiusM}
+            onChange={(e) => onRadiusChange(Number(e.target.value))}
+            className="w-full accent-blue-600"
+          />
+        </div>
+
+        <Field label="Площадь помещения, м² (необязательно)">
+          <input
+            type="number"
+            placeholder="по умолчанию — типичная для типа бизнеса"
+            className={inputClass}
+            value={rentableArea}
+            onChange={(e) => onRentableAreaChange(e.target.value)}
+          />
+        </Field>
+
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-slate-700">
+          <input
+            type="checkbox"
+            checked={hasRenovation}
+            onChange={(e) => onHasRenovationChange(e.target.checked)}
+            className="h-4 w-4 cursor-pointer accent-blue-600"
+          />
+          Помещение уже с отделкой
         </label>
-        <input
-          type="text"
-          placeholder="напр. зоомагазин, веганская кофейня"
-          className={inputClass}
-          value={customBusinessLabel}
-          onChange={(e) => onCustomBusinessLabelChange(e.target.value)}
-        />
-        <p className="mt-1 text-xs text-slate-400">
-          Если заполнено — переопределяет выбор выше. Теги для поиска конкурентов подбирает Ollama,
-          точность ниже, чем у готовых типов.
-        </p>
-      </div>
 
-      <div>
-        <label className="mb-1 flex justify-between text-sm font-medium text-slate-700">
-          <span>Радиус анализа</span>
-          <span className="text-slate-500">{radiusM} м</span>
-        </label>
-        <input
-          type="range"
-          min={100}
-          max={3000}
-          step={50}
-          value={radiusM}
-          onChange={(e) => onRadiusChange(Number(e.target.value))}
-          className="w-full"
-        />
-      </div>
-
-      <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">
-          Площадь помещения, м² (необязательно)
-        </label>
-        <input
-          type="number"
-          placeholder="по умолчанию — типичная для типа бизнеса"
-          className={inputClass}
-          value={rentableArea}
-          onChange={(e) => onRentableAreaChange(e.target.value)}
-        />
-      </div>
-
-      <label className="flex items-center gap-2 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          checked={hasRenovation}
-          onChange={(e) => onHasRenovationChange(e.target.checked)}
-          className="h-4 w-4 rounded border-slate-300"
-        />
-        Помещение уже с отделкой (не нужен капитальный ремонт)
-      </label>
-
-      <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">
-          Своя ставка аренды, ₽/м²/мес (необязательно)
-        </label>
-        <input
-          type="number"
-          placeholder="напр. 2500"
-          className={inputClass}
-          value={rentOverride}
-          onChange={(e) => onRentOverrideChange(e.target.value)}
-        />
-      </div>
+        <Field label="Своя ставка аренды, ₽/м²/мес (необязательно)">
+          <input
+            type="number"
+            placeholder="напр. 2500"
+            className={inputClass}
+            value={rentOverride}
+            onChange={(e) => onRentOverrideChange(e.target.value)}
+          />
+        </Field>
+      </Section>
 
       <button
         onClick={onAnalyze}
         disabled={!hasPoint || loading}
-        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+        className="cursor-pointer bg-slate-900 px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
       >
-        {loading ? "Анализируем..." : hasPoint ? "Анализировать локацию" : "Кликните на карту или найдите адрес"}
+        {loading ? "Анализируем…" : hasPoint ? "Анализировать локацию" : "Кликните на карту или найдите адрес"}
       </button>
     </div>
   );

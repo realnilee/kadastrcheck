@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { GeocodeResult } from "@/lib/types";
+import { fieldLabelClass, inputClass } from "./ControlPanel";
 
 interface Props {
   onSelect: (lat: number, lng: number, label: string) => void;
@@ -58,22 +59,29 @@ export function AddressSearch({ onSelect }: Props) {
 
   return (
     <div className="relative">
-      <label className="mb-1 block text-sm font-medium text-slate-700">Поиск адреса</label>
-      <input
-        type="text"
-        placeholder="напр. Москва, Тверская 1"
-        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onFocus={() => results.length > 0 && setOpen(true)}
-      />
-      {loading && <div className="absolute right-3 top-9 text-xs text-slate-400">...</div>}
+      <label className={fieldLabelClass}>Поиск адреса</label>
+      <div className="relative">
+        <input
+          type="text"
+          placeholder="напр. Москва, Тверская 1"
+          className={inputClass}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => results.length > 0 && setOpen(true)}
+        />
+        {loading && (
+          <span
+            className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin rounded-full border-[1.5px] border-slate-300 border-t-slate-600"
+            aria-hidden="true"
+          />
+        )}
+      </div>
       {open && results.length > 0 && (
-        <ul className="absolute z-[1100] mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+        <ul className="absolute z-[1100] mt-px max-h-60 w-full overflow-y-auto border border-slate-300 bg-white">
           {results.map((r, i) => (
             <li
               key={i}
-              className="cursor-pointer px-3 py-2 text-sm text-slate-800 hover:bg-slate-100"
+              className="cursor-pointer border-b border-slate-100 px-3 py-2 text-[13px] text-slate-700 last:border-b-0 hover:bg-slate-50"
               onClick={() => handlePick(r)}
             >
               {r.display_name}
