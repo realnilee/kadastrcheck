@@ -29,10 +29,31 @@ RENOVATION_READY_COST_SHARE = 0.3
 CADASTRE_TIMEOUT_S = 45
 
 
-async def _competitor_points(lat: float, lng: float, radius_m: int, query: str, osm_tags: list[tuple[str, str]]):
+# Лимит результатов на один поисковый термин 2ГИС — несколько терминов на тип бизнеса
+# (см. business_types.py) всё равно дают хорошее покрытие в сумме, а это ограничивает
+# худший случай по числу запросов/страниц на один анализ.
+GIS2_PER_QUERY_LIMIT = 30
+
+
+def _dedupe_by_id(places: list[dict]) -> list[dict]:
+    seen: set[object] = set()
+    result = []
+    for p in places:
+        key = p.get("id") or (p["name"], round(p["lat"], 5), round(p["lng"], 5))
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(p)
+    return result
+
+
+async def _competitor_points(lat: float, lng: float, radius_m: int, queries: list[str], osm_tags: list[tuple[str, str]]):
     if config.GIS2_API_KEY:
         try:
-            places = await gis2_client.search_places(lat, lng, radius_m, query)
+            batches = await asyncio.gather(
+                *(gis2_client.search_places(lat, lng, radius_m, q, limit=GIS2_PER_QUERY_LIMIT) for q in queries)
+            )
+            places = _dedupe_by_id([p for batch in batches for p in batch])
             return places, "2gis"
         except gis2_client.Gis2Error:
             pass
@@ -46,10 +67,11 @@ async def _competitor_points(lat: float, lng: float, radius_m: int, query: str, 
 async def _infra_points(lat: float, lng: float, radius_m: int):
     if config.GIS2_API_KEY:
         try:
-            all_places = []
-            for q in INFRA_QUERIES:
-                all_places.extend(await gis2_client.search_places(lat, lng, radius_m, q, limit=20))
-            return all_places, "2gis"
+            batches = await asyncio.gather(
+                *(gis2_client.search_places(lat, lng, radius_m, q, limit=20) for q in INFRA_QUERIES)
+            )
+            places = _dedupe_by_id([p for batch in batches for p in batch])
+            return places, "2gis"
         except gis2_client.Gis2Error:
             pass
     try:
@@ -117,7 +139,7 @@ async def analyze(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
             "застройка/офисы/транспорт/дороги из OSM",
             warnings,
         ),
-        _competitor_points(req.lat, req.lng, req.radius_m, bt.gis2_query, bt.osm_tags),
+        _competitor_points(req.lat, req.lng, req.radius_m, bt.gis2_queries, bt.osm_tags),
         _infra_points(req.lat, req.lng, req.radius_m),
         rent_estimator.estimate_rent(req.lat, req.lng, req.rent_override_per_m2),
         _safe(

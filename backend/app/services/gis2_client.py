@@ -34,7 +34,7 @@ async def search_places(lat: float, lng: float, radius_m: int, query: str, limit
     results: list[dict] = []
     page = 1
 
-    async with httpx.AsyncClient(timeout=10) as client:
+    async with httpx.AsyncClient(timeout=15) as client:
         while True:
             params = {
                 "q": query,
@@ -45,7 +45,15 @@ async def search_places(lat: float, lng: float, radius_m: int, query: str, limit
                 "page": page,
                 "fields": "items.point,items.name,items.address_name,items.reviews",
             }
-            resp = await client.get(BASE_URL, params=params)
+            try:
+                resp = await client.get(BASE_URL, params=params)
+            except httpx.HTTPError as e:
+                # Сетевые сбои (таймаут/разрыв соединения) — особенно вероятны, когда
+                # по нескольким поисковым терминам одного типа бизнеса запросы идут
+                # параллельно. Оборачиваем в Gis2Error, чтобы вызывающий код откатился
+                # на OSM, а не упал необработанным исключением (было 500 на проде).
+                detail = str(e) or type(e).__name__
+                raise Gis2Error(f"2GIS недоступен: {detail}") from e
 
             if resp.status_code != 200:
                 raise Gis2Error(f"2GIS вернул статус {resp.status_code}: {resp.text[:200]}")
@@ -68,6 +76,9 @@ async def search_places(lat: float, lng: float, radius_m: int, query: str, limit
                 reviews = item.get("reviews") or {}
                 results.append(
                     {
+                        # id нужен вызывающему коду, чтобы дедуплицировать результаты
+                        # нескольких разных поисковых запросов (см. business_types.py).
+                        "id": item.get("id"),
                         "name": item.get("name", query),
                         "lat": point["lat"],
                         "lng": point["lon"],

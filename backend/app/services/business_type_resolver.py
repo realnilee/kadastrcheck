@@ -100,10 +100,14 @@ async def resolve_custom_business_type(label: str) -> BusinessType:
         detail = str(e) or type(e).__name__
         raise BusinessResolverError(f"Не удалось распознать тип бизнеса через Ollama: {detail}") from e
 
+    # И сгенерированный запрос, и исходная фраза пользователя — чем пользователь уже
+    # называет это заведение, обычно само по себе неплохой поисковый термин.
+    gis2_queries = [gis2_query] if gis2_query == label else [gis2_query, label]
+
     return BusinessType(
         key="custom",
         label=label,
-        gis2_query=gis2_query,
+        gis2_queries=gis2_queries,
         osm_tags=tags,
         typical_area_m2=AVG_TYPICAL_AREA_M2,
         fitout_cost_per_m2=AVG_FITOUT_COST_PER_M2,

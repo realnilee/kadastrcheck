@@ -42,7 +42,7 @@ export function ResultsPanel({ data }: { data: AnalyzeResponse }) {
     .slice(0, 5);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex cursor-default flex-col gap-4">
       {data.data_quality.warnings.length > 0 && (
         <div className="border border-amber-300 bg-amber-50 p-3 text-[12px] leading-snug text-amber-900">
           {data.data_quality.warnings.map((w, i) => (
@@ -108,7 +108,7 @@ export function ResultsPanel({ data }: { data: AnalyzeResponse }) {
       </div>
 
       {ratedCompetitors.length > 0 && (
-        <div className="select-none cursor-default border border-slate-200 p-4">
+        <div className="border border-slate-200 p-4">
           <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wide text-slate-500">
             Заметные конкуренты рядом
           </h3>
@@ -128,7 +128,7 @@ export function ResultsPanel({ data }: { data: AnalyzeResponse }) {
         </div>
       )}
 
-      <div className="select-none cursor-default border border-slate-200 p-4">
+      <div className="border border-slate-200 p-4">
         <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wide text-slate-500">AI-резюме локации</h3>
         <ReactMarkdown components={markdownComponents}>{data.llm_summary}</ReactMarkdown>
       </div>

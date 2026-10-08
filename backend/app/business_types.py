@@ -1,6 +1,11 @@
 """Справочник типов бизнеса: как искать конкурентов в 2ГИС/OSM и типовые параметры
 для оценки стартовых расходов. Список намеренно ограничен на старте — каждую
-категорию нужно осмысленно замаппить на поисковый запрос 2ГИС и теги OSM.
+категорию нужно осмысленно замаппить на поисковые запросы 2ГИС и теги OSM.
+
+gis2_queries — НЕСКОЛЬКО поисковых терминов, не один. 2ГИС ищет по точному текстовому
+совпадению названия/рубрики, поэтому один узкий термин вроде "ресторан" пропускает
+пиццерии/кофейни/фастфуд рядом (проверено на практике: "ресторан" у метро Бабушкинская
+нашёл 3 места, а "фастфуд" отдельно — 17). Запросы объединяются и дедуплицируются по id.
 """
 
 from dataclasses import dataclass
@@ -10,7 +15,7 @@ from dataclasses import dataclass
 class BusinessType:
     key: str
     label: str
-    gis2_query: str
+    gis2_queries: list[str]
     osm_tags: list[tuple[str, str]]
     typical_area_m2: int
     fitout_cost_per_m2: int  # ориентировочные расходы на ремонт/оснащение, руб/м2
@@ -22,7 +27,7 @@ BUSINESS_TYPES: dict[str, BusinessType] = {
         BusinessType(
             key="coffee",
             label="Кофейня",
-            gis2_query="кофейня",
+            gis2_queries=["кофейня", "кофе с собой"],
             osm_tags=[
                 ("amenity", "cafe"),
                 ("shop", "coffee"),
@@ -35,7 +40,7 @@ BUSINESS_TYPES: dict[str, BusinessType] = {
         BusinessType(
             key="restaurant",
             label="Ресторан / кафе",
-            gis2_query="ресторан",
+            gis2_queries=["ресторан", "кафе", "фастфуд", "пиццерия", "бар"],
             osm_tags=[
                 ("amenity", "restaurant"),
                 ("amenity", "cafe"),
@@ -50,7 +55,7 @@ BUSINESS_TYPES: dict[str, BusinessType] = {
         BusinessType(
             key="pharmacy",
             label="Аптека",
-            gis2_query="аптека",
+            gis2_queries=["аптека"],
             osm_tags=[("amenity", "pharmacy"), ("shop", "chemist")],
             typical_area_m2=50,
             fitout_cost_per_m2=35000,
@@ -58,7 +63,7 @@ BUSINESS_TYPES: dict[str, BusinessType] = {
         BusinessType(
             key="fitness",
             label="Фитнес-клуб",
-            gis2_query="фитнес клуб",
+            gis2_queries=["фитнес клуб", "тренажерный зал", "спортивный клуб"],
             osm_tags=[
                 ("leisure", "fitness_centre"),
                 ("leisure", "sports_centre"),
@@ -71,7 +76,7 @@ BUSINESS_TYPES: dict[str, BusinessType] = {
         BusinessType(
             key="grocery",
             label="Продуктовый магазин",
-            gis2_query="продуктовый магазин",
+            gis2_queries=["продуктовый магазин", "супермаркет", "магазин продукты"],
             osm_tags=[
                 ("shop", "supermarket"),
                 ("shop", "convenience"),
@@ -84,7 +89,7 @@ BUSINESS_TYPES: dict[str, BusinessType] = {
         BusinessType(
             key="beauty_salon",
             label="Салон красоты",
-            gis2_query="салон красоты",
+            gis2_queries=["салон красоты", "парикмахерская", "маникюр"],
             osm_tags=[
                 ("shop", "hairdresser"),
                 ("shop", "beauty"),
@@ -98,7 +103,7 @@ BUSINESS_TYPES: dict[str, BusinessType] = {
         BusinessType(
             key="bakery",
             label="Пекарня",
-            gis2_query="пекарня",
+            gis2_queries=["пекарня", "кондитерская"],
             osm_tags=[("shop", "bakery"), ("shop", "pastry"), ("shop", "confectionery")],
             typical_area_m2=60,
             fitout_cost_per_m2=45000,
@@ -106,7 +111,7 @@ BUSINESS_TYPES: dict[str, BusinessType] = {
         BusinessType(
             key="clothing",
             label="Магазин одежды",
-            gis2_query="магазин одежды",
+            gis2_queries=["магазин одежды", "обувной магазин"],
             osm_tags=[
                 ("shop", "clothes"),
                 ("shop", "shoes"),
