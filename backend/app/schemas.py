@@ -38,7 +38,7 @@ class Metrics(BaseModel):
     transit_stops_count: int
     road_length_m: float
     rent_per_m2_month: float
-    rent_source: Literal["reference_table", "user_override", "citywide_default"]
+    rent_source: Literal["reference_table", "user_override", "distance_estimate", "citywide_default"]
     typical_area_m2: float
     area_source: Literal["user_provided", "business_type_default"]
     has_renovation: bool

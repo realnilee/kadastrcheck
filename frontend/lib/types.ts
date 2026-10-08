@@ -28,7 +28,7 @@ export interface MapPointDto {
   review_count?: number | null;
 }
 
-export type RentSource = "reference_table" | "user_override" | "citywide_default";
+export type RentSource = "reference_table" | "user_override" | "distance_estimate" | "citywide_default";
 
 export interface Metrics {
   population_estimate: number;

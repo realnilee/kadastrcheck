@@ -31,7 +31,8 @@ const fmt = new Intl.NumberFormat("ru-RU");
 const RENT_SOURCE_LABEL: Record<string, string> = {
   reference_table: "справочная таблица по району",
   user_override: "введено вручную",
-  citywide_default: "средняя по городу (район не распознан)",
+  distance_estimate: "оценка по удалённости от центра",
+  citywide_default: "средняя по городу (город вне справочника)",
 };
 
 export function ResultsPanel({ data }: { data: AnalyzeResponse }) {
