@@ -1,19 +1,116 @@
 {
-  "_note": "Ориентировочные средние ставки аренды коммерческих помещений стрит-ретейла, руб/м2/месяц. Это ПРИБЛИЗИТЕЛЬНЫЕ справочные цифры для MVP, не биржевые данные — пользователь может задать rent_override_per_m2 вручную для конкретной локации.",
-  "moscow_districts": [
-    { "district_keyword": "Отрадное", "rent_per_m2_month": 2500 },
-    { "district_keyword": "Бибирево", "rent_per_m2_month": 2200 },
-    { "district_keyword": "Марьина Роща", "rent_per_m2_month": 3200 },
-    { "district_keyword": "Хамовники", "rent_per_m2_month": 7500 },
-    { "district_keyword": "Пресненский", "rent_per_m2_month": 8000 },
-    { "district_keyword": "Тверской", "rent_per_m2_month": 9000 },
-    { "district_keyword": "Арбат", "rent_per_m2_month": 9500 },
-    { "district_keyword": "South-Butovo", "rent_per_m2_month": 1900 },
-    { "district_keyword": "Бутово", "rent_per_m2_month": 1900 },
-    { "district_keyword": "Люблино", "rent_per_m2_month": 2100 },
-    { "district_keyword": "Митино", "rent_per_m2_month": 2000 },
-    { "district_keyword": "Кузьминки", "rent_per_m2_month": 2100 }
-  ],
-  "moscow_citywide_default": 2800,
-  "other_city_default": 1200
+  "_note": "Ориентировочные средние ставки аренды коммерческих помещений стрит-ретейла, руб/м2/месяц. Это ПРИБЛИЗИТЕЛЬНЫЕ справочные цифры (общее представление об уровне цен по памяти/открытым обзорам рынка), НЕ биржевые/верифицированные данные конкретных объявлений — пользователь может задать rent_override_per_m2 вручную для конкретной локации. 'center_rent' — ориентир для самого центра города, используется формулой затухания по расстоянию (см. rent_estimator.py); 'districts' — точечные уточнения для нескольких крупных/узнаваемых районов, где есть точное совпадение с геокодером побеждает над формулой.",
+  "cities": {
+    "Москва": {
+      "center": [55.7520, 37.6175],
+      "center_rent": 9000,
+      "districts": [
+        { "district_keyword": "Отрадное", "rent_per_m2_month": 2500 },
+        { "district_keyword": "Бибирево", "rent_per_m2_month": 2200 },
+        { "district_keyword": "Марьина Роща", "rent_per_m2_month": 3200 },
+        { "district_keyword": "Хамовники", "rent_per_m2_month": 7500 },
+        { "district_keyword": "Пресненский", "rent_per_m2_month": 8000 },
+        { "district_keyword": "Тверской", "rent_per_m2_month": 9000 },
+        { "district_keyword": "Арбат", "rent_per_m2_month": 9500 },
+        { "district_keyword": "Бутово", "rent_per_m2_month": 1900 },
+        { "district_keyword": "Люблино", "rent_per_m2_month": 2100 },
+        { "district_keyword": "Митино", "rent_per_m2_month": 2000 },
+        { "district_keyword": "Кузьминки", "rent_per_m2_month": 2100 }
+      ]
+    },
+    "Санкт-Петербург": {
+      "center": [59.9311, 30.3609],
+      "center_rent": 5500,
+      "districts": [
+        { "district_keyword": "Адмиралтейский", "rent_per_m2_month": 5200 },
+        { "district_keyword": "Петроградский", "rent_per_m2_month": 4200 },
+        { "district_keyword": "Василеостровский", "rent_per_m2_month": 3500 },
+        { "district_keyword": "Московский", "rent_per_m2_month": 2600 },
+        { "district_keyword": "Выборгский", "rent_per_m2_month": 2000 },
+        { "district_keyword": "Невский", "rent_per_m2_month": 2100 }
+      ]
+    },
+    "Новосибирск": {
+      "center": [55.0302, 82.9204],
+      "center_rent": 2800,
+      "districts": [
+        { "district_keyword": "Центральный", "rent_per_m2_month": 2800 },
+        { "district_keyword": "Железнодорожный", "rent_per_m2_month": 2200 },
+        { "district_keyword": "Заельцовский", "rent_per_m2_month": 1800 }
+      ]
+    },
+    "Екатеринбург": {
+      "center": [56.8389, 60.6057],
+      "center_rent": 3200,
+      "districts": [
+        { "district_keyword": "Ленинский", "rent_per_m2_month": 3200 },
+        { "district_keyword": "Верх-Исетский", "rent_per_m2_month": 2400 },
+        { "district_keyword": "Кировский", "rent_per_m2_month": 2200 }
+      ]
+    },
+    "Казань": {
+      "center": [55.7963, 49.1088],
+      "center_rent": 3000,
+      "districts": [
+        { "district_keyword": "Вахитовский", "rent_per_m2_month": 3000 },
+        { "district_keyword": "Советский", "rent_per_m2_month": 2000 },
+        { "district_keyword": "Приволжский", "rent_per_m2_month": 1900 }
+      ]
+    },
+    "Нижний Новгород": {
+      "center": [56.3269, 44.0059],
+      "center_rent": 2600,
+      "districts": [
+        { "district_keyword": "Нижегородский", "rent_per_m2_month": 2600 },
+        { "district_keyword": "Советский", "rent_per_m2_month": 1900 },
+        { "district_keyword": "Канавинский", "rent_per_m2_month": 1700 }
+      ]
+    },
+    "Краснодар": {
+      "center": [45.0355, 38.9753],
+      "center_rent": 2800,
+      "districts": [
+        { "district_keyword": "Центральный", "rent_per_m2_month": 2800 },
+        { "district_keyword": "Карасунский", "rent_per_m2_month": 1900 }
+      ]
+    },
+    "Ростов-на-Дону": {
+      "center": [47.2357, 39.7015],
+      "center_rent": 2600,
+      "districts": [
+        { "district_keyword": "Ленинский", "rent_per_m2_month": 2600 },
+        { "district_keyword": "Кировский", "rent_per_m2_month": 2300 }
+      ]
+    },
+    "Самара": { "center": [53.1959, 50.1008], "center_rent": 2000 },
+    "Челябинск": { "center": [55.1644, 61.4368], "center_rent": 1800 },
+    "Красноярск": { "center": [56.0184, 92.8672], "center_rent": 2200 },
+    "Уфа": { "center": [54.7388, 55.9721], "center_rent": 2200 },
+    "Омск": { "center": [54.9893, 73.3682], "center_rent": 1700 },
+    "Воронеж": { "center": [51.6720, 39.1843], "center_rent": 2000 },
+    "Пермь": { "center": [58.0105, 56.2502], "center_rent": 1900 },
+    "Волгоград": { "center": [48.7080, 44.5133], "center_rent": 1700 },
+    "Саратов": { "center": [51.5331, 46.0342], "center_rent": 1500 },
+    "Тюмень": { "center": [57.1522, 65.5272], "center_rent": 2400 },
+    "Тольятти": { "center": [53.5303, 49.3461], "center_rent": 1300 },
+    "Махачкала": { "center": [42.9831, 47.5047], "center_rent": 1600 },
+    "Барнаул": { "center": [53.3481, 83.7798], "center_rent": 1300 },
+    "Иркутск": { "center": [52.2869, 104.3050], "center_rent": 1700 },
+    "Хабаровск": { "center": [48.4802, 135.0719], "center_rent": 1900 },
+    "Ульяновск": { "center": [54.3141, 48.4031], "center_rent": 1300 },
+    "Владивосток": { "center": [43.1155, 131.8855], "center_rent": 2200 },
+    "Ярославль": { "center": [57.6261, 39.8845], "center_rent": 1600 },
+    "Томск": { "center": [56.4846, 84.9476], "center_rent": 1600 },
+    "Оренбург": { "center": [51.7727, 55.0988], "center_rent": 1400 },
+    "Кемерово": { "center": [55.3333, 86.0833], "center_rent": 1400 },
+    "Новокузнецк": { "center": [53.7557, 87.1099], "center_rent": 1200 },
+    "Рязань": { "center": [54.6296, 39.7414], "center_rent": 1500 },
+    "Набережные Челны": { "center": [55.7436, 52.3959], "center_rent": 1200 },
+    "Астрахань": { "center": [46.3497, 48.0408], "center_rent": 1300 },
+    "Пенза": { "center": [53.1950, 45.0183], "center_rent": 1300 },
+    "Липецк": { "center": [52.6031, 39.5708], "center_rent": 1300 },
+    "Киров": { "center": [58.6035, 49.6679], "center_rent": 1300 },
+    "Калининград": { "center": [54.7065, 20.5110], "center_rent": 1800 }
+  },
+  "other_city_default": 1000
 }
