@@ -23,12 +23,12 @@ interface Props {
   onAddressSelect: (lat: number, lng: number, label: string) => void;
 }
 
-const fieldLabelTextClass = "text-[11px] font-medium uppercase tracking-wide text-slate-500";
+export const fieldLabelTextClass = "text-[11px] font-medium uppercase tracking-wide text-slate-500";
 export const fieldLabelClass = `mb-1.5 block ${fieldLabelTextClass}`;
 export const inputClass =
   "w-full border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-slate-900";
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
       <label className={fieldLabelClass}>{label}</label>
@@ -38,7 +38,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function Section({ children }: { children: React.ReactNode }) {
+export function Section({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-col gap-4 border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">{children}</div>;
 }
 

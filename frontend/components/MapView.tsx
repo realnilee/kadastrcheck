@@ -2,19 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as LeafletMap, Circle, CircleMarker } from "leaflet";
+import { TILE_LAYER_ATTRIBUTION, TILE_LAYER_MAX_ZOOM, TILE_LAYER_URL } from "@/lib/mapTiles";
+import { ALL_CATEGORIES, CATEGORY_COLOR, LEGEND_ITEMS } from "@/lib/pointCategories";
 import type { MapPointDto, PointCategory } from "@/lib/types";
 
 // Дефолтный центр — Москва, район из референсного скриншота (Отрадное)
 const DEFAULT_CENTER: [number, number] = [55.876, 37.596];
 const DEFAULT_ZOOM = 15;
-
-const CATEGORY_COLOR: Record<PointCategory, string> = {
-  competitor: "#e11d48",
-  infra: "#2563eb",
-  transport: "#16a34a",
-  office: "#9333ea",
-  cadastre: "#ea580c",
-};
 
 interface Props {
   point: { lat: number; lng: number } | null;
@@ -26,7 +20,6 @@ interface Props {
 }
 
 const ADDRESS_SEARCH_ZOOM = 16;
-const ALL_CATEGORIES: PointCategory[] = ["competitor", "infra", "transport", "office", "cadastre"];
 
 export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -62,9 +55,13 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
       if (destroyed || !containerRef.current) return;
 
       const map = L.map(containerRef.current).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        maxZoom: 19,
+      // Leaflet с версии 1.9 добавляет флаг Украины в атрибуцию по умолчанию (собственное
+      // заявление авторов библиотеки) — у нас прикладной продукт без политического
+      // позиционирования, поэтому возвращаем префикс к обычному тексту без флага.
+      map.attributionControl.setPrefix("Leaflet");
+      L.tileLayer(TILE_LAYER_URL, {
+        attribution: TILE_LAYER_ATTRIBUTION,
+        maxZoom: TILE_LAYER_MAX_ZOOM,
       }).addTo(map);
 
       map.on("click", (e) => {
@@ -168,11 +165,3 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
     </div>
   );
 }
-
-const LEGEND_ITEMS: [PointCategory, string][] = [
-  ["competitor", "Конкуренты"],
-  ["infra", "Инфраструктура"],
-  ["transport", "Транспорт"],
-  ["office", "Офисы"],
-  ["cadastre", "Кадастр (ЕГРН)"],
-];

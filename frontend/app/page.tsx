@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AppHeader } from "@/components/AppHeader";
 import { MapView } from "@/components/MapView";
 import { ControlPanel } from "@/components/ControlPanel";
 import { ResultsPanel } from "@/components/ResultsPanel";
 import { AnalysisProgress } from "@/components/AnalysisProgress";
 import { analyzeLocation, fetchBusinessTypes } from "@/lib/api";
+import { useRequireAuth } from "@/lib/auth";
 import type { AnalyzeResponse, BusinessType } from "@/lib/types";
 
 export default function Home() {
+  const { user, checked, logout } = useRequireAuth();
   const [businessTypes, setBusinessTypes] = useState<BusinessType[]>([]);
   const [businessType, setBusinessType] = useState("coffee");
   const [customBusinessLabel, setCustomBusinessLabel] = useState("");
@@ -59,21 +62,18 @@ export default function Home() {
     }
   }
 
+  if (!checked) return null;
+  if (!user) return null;
+
   return (
     <div className="flex h-screen flex-col bg-white">
-      <header className="flex items-center gap-3 border-b border-slate-200 px-6 py-4">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-[13px] font-semibold text-white">
-          Л
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-[15px] font-semibold leading-none tracking-tight text-slate-900">
-            Оценка локации для офлайн-бизнеса
-          </h1>
-          <p className="mt-1 text-[13px] leading-none text-slate-500">
-            Кликните на карту или найдите адрес, чтобы начать
-          </p>
-        </div>
-      </header>
+      <AppHeader
+        title="Оценка локации для офлайн-бизнеса"
+        subtitle="Кликните на карту или найдите адрес, чтобы начать"
+        active="single"
+        user={user}
+        onLogout={logout}
+      />
 
       <div className="grid flex-1 grid-cols-1 gap-px overflow-hidden bg-slate-200 md:grid-cols-[380px_1fr]">
         <div className="flex flex-col gap-4 overflow-y-auto bg-white p-5">

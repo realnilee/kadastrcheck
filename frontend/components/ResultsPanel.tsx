@@ -2,7 +2,7 @@ import ReactMarkdown from "react-markdown";
 import type { AnalyzeResponse } from "@/lib/types";
 import { MetricCard } from "./MetricCard";
 
-const markdownComponents = {
+export const markdownComponents = {
   h1: (props: React.ComponentPropsWithoutRef<"h2">) => (
     <h2 className="mb-1.5 mt-3 text-sm font-semibold text-slate-900 first:mt-0" {...props} />
   ),

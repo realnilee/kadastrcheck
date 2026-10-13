@@ -5,6 +5,8 @@
 
 import math
 
+from .. import schemas
+
 # Референсные значения "хорошей" локации в спальном районе крупного города — подобраны
 # как разумные ориентиры, не как статистически выведенные пороги.
 FOOTFALL_REFERENCE = 8000  # население + офисная аудитория*2 + остановки*300, при котором score ~ 80
@@ -54,3 +56,59 @@ def compute_scores(
         "accessibility_score": accessibility_score,
         "affordability_score": affordability_score,
     }
+
+
+def evaluate_against_profile(metrics: "schemas.Metrics", profile: dict) -> tuple[float, list[str]]:
+    """Взвешенный общий балл + список нарушенных жёстких ограничений профиля скоринга
+    (profile — строка из db.scoring_profiles). Точка, нарушившая ограничение, НЕ
+    исключается из результата — вызывающий код должен показать её с явной пометкой,
+    а не скрыть (может быть хорошим вариантом, который просто не укладывается в бюджет)."""
+    weights = {
+        "footfall": profile["weight_footfall"],
+        "competition": profile["weight_competition"],
+        "accessibility": profile["weight_accessibility"],
+        "affordability": profile["weight_affordability"],
+    }
+    total_weight = sum(weights.values()) or 1.0
+    overall_score = (
+        metrics.footfall_score * weights["footfall"]
+        + metrics.competition_score * weights["competition"]
+        + metrics.accessibility_score * weights["accessibility"]
+        + metrics.affordability_score * weights["affordability"]
+    ) / total_weight
+
+    violations: list[str] = []
+    if profile.get("max_rent_per_m2") is not None and metrics.rent_per_m2_month > profile["max_rent_per_m2"]:
+        violations.append(
+            f"Аренда {metrics.rent_per_m2_month:.0f} ₽/м² выше лимита {profile['max_rent_per_m2']:.0f} ₽/м²"
+        )
+    if profile.get("max_competitors_count") is not None and metrics.competitors_count > profile["max_competitors_count"]:
+        violations.append(
+            f"Конкурентов {metrics.competitors_count} больше лимита {profile['max_competitors_count']}"
+        )
+    if (
+        profile.get("min_population_estimate") is not None
+        and metrics.population_estimate < profile["min_population_estimate"]
+    ):
+        violations.append(
+            f"Население {metrics.population_estimate} меньше минимума {profile['min_population_estimate']}"
+        )
+    if (
+        profile.get("max_estimated_startup_cost") is not None
+        and metrics.estimated_startup_cost > profile["max_estimated_startup_cost"]
+    ):
+        violations.append(
+            f"Расходы на запуск {metrics.estimated_startup_cost:.0f} ₽ выше лимита "
+            f"{profile['max_estimated_startup_cost']:.0f} ₽"
+        )
+    if (
+        profile.get("max_nearest_transit_distance_m") is not None
+        and metrics.nearest_transit_distance_m is not None
+        and metrics.nearest_transit_distance_m > profile["max_nearest_transit_distance_m"]
+    ):
+        violations.append(
+            f"До транспорта {metrics.nearest_transit_distance_m:.0f} м — дальше лимита "
+            f"{profile['max_nearest_transit_distance_m']:.0f} м"
+        )
+
+    return round(overall_score, 1), violations

@@ -1,8 +1,6 @@
-"""Генерация аналитического резюме локации через локальную модель Ollama."""
+"""Генерация аналитического резюме локации через провайдер LLM (см. llm_provider.py)."""
 
-import httpx
-
-from .. import config
+from . import llm_provider
 
 SYSTEM_PROMPT = """Ты — аналитик коммерческой недвижимости, который помогает предпринимателям
 выбирать локации для офлайн-бизнеса. Тебе даны посчитанные метрики по конкретной точке
@@ -24,30 +22,42 @@ SYSTEM_PROMPT = """Ты — аналитик коммерческой недви
 данные; если пользователь спрашивает о них в резюме, явно напиши, что этой информации нет."""
 
 
-class OllamaError(Exception):
-    pass
+COMPARISON_SYSTEM_PROMPT = """Ты — аналитик коммерческой недвижимости. Тебе даны несколько
+локаций-кандидатов для одного и того же бизнеса, уже проанализированных по отдельности
+(метрики, итоговый балл, нарушенные ограничения, если задан профиль скоринга).
+
+Напиши короткое сравнительное резюме на русском языке:
+
+1. Какая точка (или точки) выглядит предпочтительнее и почему — опирайся на конкретные
+   цифры и балл, а не только на звание "лучшая по баллу".
+2. Если у лидера по баллу есть нарушенные ограничения — явно скажи об этом, не замалчивай.
+3. Главные компромиссы между точками (например: одна дешевле, но дальше от транспорта).
+4. Итоговая рекомендация: что выбрать и с какой оговоркой, если она есть.
+
+Пиши кратко и по делу, без воды. Никогда не придумывай финансовые показатели (выручку,
+прибыль) — их нет в данных ни у одной локации."""
 
 
 async def generate_summary(context: dict) -> str:
     prompt = _build_prompt(context)
-    payload = {
-        "model": config.OLLAMA_MODEL,
-        "prompt": prompt,
-        "system": SYSTEM_PROMPT,
-        "stream": False,
-    }
-    try:
-        async with httpx.AsyncClient(timeout=180) as client:
-            resp = await client.post(f"{config.OLLAMA_HOST}/api/generate", json=payload)
-    except httpx.HTTPError as e:
-        detail = str(e) or type(e).__name__
-        raise OllamaError(f"Не удалось связаться с Ollama ({config.OLLAMA_HOST}): {detail}") from e
+    return await llm_provider.generate_text(SYSTEM_PROMPT, prompt, timeout=180)
 
-    if resp.status_code != 200:
-        raise OllamaError(f"Ollama вернула статус {resp.status_code}: {resp.text[:200]}")
 
-    data = resp.json()
-    return data.get("response", "").strip()
+async def generate_comparison_summary(business_label: str, points: list[dict]) -> str:
+    """points — список {label, metrics (dict), overall_score, violations} для точек
+    со статусом done. Сравнительная сводка по всем сразу, отдельно от резюме каждой точки."""
+    lines = []
+    for p in points:
+        m = p["metrics"]
+        violations_line = f", нарушения: {'; '.join(p['violations'])}" if p["violations"] else ""
+        score_line = f", балл {p['overall_score']:.1f}/100" if p["overall_score"] is not None else ""
+        lines.append(
+            f"- {p['label']}: население {m['population_estimate']}, конкурентов {m['competitors_count']}, "
+            f"аренда {m['rent_per_m2_month']:.0f} ₽/м², расходы на запуск {m['estimated_startup_cost']:.0f} ₽"
+            f"{score_line}{violations_line}"
+        )
+    prompt = f"Тип бизнеса: {business_label}.\n\nСравниваемые точки:\n" + "\n".join(lines)
+    return await llm_provider.generate_text(COMPARISON_SYSTEM_PROMPT, prompt, timeout=180)
 
 
 def _build_prompt(ctx: dict) -> str:

@@ -1,25 +1,25 @@
 """Распознавание произвольного (введённого пользователем) типа бизнеса в OSM-теги
-и поисковый запрос 2ГИС — через локальную Ollama. Используется, когда пользователь
-не выбрал готовый тип из справочника business_types.py, а ввёл свой текст
-(например "зоомагазин" или "веганская кофейня").
+и поисковый запрос 2ГИС — через LLM-провайдер (см. llm_provider.py: Ollama локально
+или Anthropic в хостинг-развёртывании). Используется, когда пользователь не выбрал
+готовый тип из справочника business_types.py, а ввёл свой текст (например
+"зоомагазин" или "веганская кофейня").
 
 Маленькие локальные модели (qwen2.5:7b и подобные) ненадёжны, если просить их
 придумать OSM-теги "с нуля" — на практике возвращают дословную копию инструкции
 вместо запроса или теги, вообще не похожие на тип бизнеса (сушибар -> cafe+bakery).
 Поэтому вместо свободной генерации модель ВЫБИРАЕТ подходящие теги из закрытого
 списка реально существующих OSM-тегов — так она не может промахнуться мимо
-валидных значений, в худшем случае выберет не самые точные.
+валидных значений, в худшем случае выберет не самые точные. Та же осторожность
+оправдана и для более крупных моделей (Claude) — ограничение не снимаем.
 
 Результат — временный BusinessType с типовыми площадью/ремонтом, усреднёнными по
-справочнику (Ollama для денежных цифр ненадёжна и не должна их придумывать).
+справочнику (модель для денежных цифр ненадёжна и не должна их придумывать).
 """
 
 import json
 
-import httpx
-
-from .. import config
 from ..business_types import BUSINESS_TYPES, BusinessType
+from . import llm_provider
 
 AVG_TYPICAL_AREA_M2 = int(sum(bt.typical_area_m2 for bt in BUSINESS_TYPES.values()) / len(BUSINESS_TYPES))
 AVG_FITOUT_COST_PER_M2 = int(sum(bt.fitout_cost_per_m2 for bt in BUSINESS_TYPES.values()) / len(BUSINESS_TYPES))
@@ -77,18 +77,9 @@ async def resolve_custom_business_type(label: str) -> BusinessType:
     if not label:
         raise BusinessResolverError("Пустое название типа бизнеса")
 
-    payload = {
-        "model": config.OLLAMA_MODEL,
-        "prompt": f'Тип бизнеса: "{label}"',
-        "system": SYSTEM_PROMPT,
-        "stream": False,
-        "format": "json",
-    }
     try:
-        async with httpx.AsyncClient(timeout=60) as client:
-            resp = await client.post(f"{config.OLLAMA_HOST}/api/generate", json=payload)
-        resp.raise_for_status()
-        data = json.loads(resp.json().get("response", "{}"))
+        raw_response = await llm_provider.generate_json(SYSTEM_PROMPT, f'Тип бизнеса: "{label}"', timeout=60)
+        data = json.loads(raw_response)
         raw_tags = [(str(k), str(v)) for k, v in data["osm_tags"]]
         tags = [t for t in raw_tags if t in _ALLOWED_TAGS_SET][:4]
         if not tags:

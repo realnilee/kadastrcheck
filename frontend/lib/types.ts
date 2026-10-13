@@ -53,6 +53,7 @@ export interface Metrics {
   affordability_score: number;
   cadastral_objects_count: number | null;
   cadastral_total_declared_area_m2: number | null;
+  nearest_transit_distance_m: number | null;
 }
 
 export interface DataQuality {
@@ -68,10 +69,107 @@ export interface GeocodeResult {
   lon: string;
 }
 
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface CandidatePoint {
+  id: string;
+  lat: number;
+  lng: number;
+  label: string;
+  /** undefined — ещё не запрашивался, null — запрос не удался, string — адрес найден. */
+  address?: string | null;
+}
+
+export type AreaBoundary =
+  | { type: "polygon"; rings: LatLng[][] }
+  | { type: "circle"; center: LatLng; radiusM: number };
+
 export interface AnalyzeResponse {
   metrics: Metrics;
   points: MapPointDto[];
   llm_summary: string;
   data_quality: DataQuality;
   cached: boolean;
+}
+
+export interface User {
+  email: string;
+  display_name: string;
+}
+
+export interface ScoringProfileWeights {
+  footfall: number;
+  competition: number;
+  accessibility: number;
+  affordability: number;
+}
+
+export interface ScoringProfileConstraints {
+  max_rent_per_m2?: number | null;
+  max_competitors_count?: number | null;
+  min_population_estimate?: number | null;
+  max_estimated_startup_cost?: number | null;
+  max_nearest_transit_distance_m?: number | null;
+}
+
+export interface ScoringProfileIn {
+  name: string;
+  weights: ScoringProfileWeights;
+  constraints: ScoringProfileConstraints;
+}
+
+export interface ScoringProfile extends ScoringProfileIn {
+  id: number;
+}
+
+export interface ComparisonPointIn {
+  lat: number;
+  lng: number;
+  label: string;
+}
+
+export interface ComparisonCreateRequest {
+  business_type: string;
+  custom_business_label?: string | null;
+  radius_m: number;
+  rentable_area_m2?: number | null;
+  has_renovation?: boolean;
+  rent_override_per_m2?: number | null;
+  profile_id?: number | null;
+  points: ComparisonPointIn[];
+}
+
+export type ComparisonPointState = "queued" | "running" | "done" | "error";
+
+export interface ComparisonPointStatus {
+  id: number;
+  lat: number;
+  lng: number;
+  label: string;
+  status: ComparisonPointState;
+  result: AnalyzeResponse | null;
+  error_message: string | null;
+  overall_score: number | null;
+  violations: string[];
+}
+
+export interface ComparisonStatus {
+  id: number;
+  status: "queued" | "running" | "done";
+  profile_id: number | null;
+  radius_m: number;
+  points: ComparisonPointStatus[];
+  summary: string | null;
+}
+
+export interface ComparisonSummary {
+  id: number;
+  status: "queued" | "running" | "done";
+  business_type: string;
+  custom_business_label: string | null;
+  created_at: number;
+  point_count: number;
 }
