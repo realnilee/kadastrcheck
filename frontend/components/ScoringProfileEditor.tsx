@@ -8,7 +8,7 @@ import {
   updateScoringProfile,
 } from "@/lib/api";
 import type { ScoringProfile, ScoringProfileWeights } from "@/lib/types";
-import { fieldLabelClass, fieldLabelTextClass, inputClass } from "./ControlPanel";
+import { cardClass, fieldLabelClass, fieldLabelTextClass, inputClass } from "./ControlPanel";
 
 interface Props {
   selectedProfileId: number | null;
@@ -190,10 +190,10 @@ export function ScoringProfileEditor({ selectedProfileId, onSelectProfileId }: P
   const showForm = selectValue !== "";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={`${cardClass} flex flex-col gap-3`}>
       <div>
-        <span className={fieldLabelTextClass}>Профиль скоринга</span>
-        <p className="mb-2 mt-1 text-[12px] leading-snug text-slate-500">
+        <h2 className="mb-1 text-[13px] font-semibold text-text-primary">Профиль скоринга</h2>
+        <p className="text-[12px] leading-snug text-text-secondary">
           Укажите, что для вас важнее — по этому считается итоговый балл точки. Ограничения —
           жёсткие условия: точка, которая им не соответствует (например, аренда дороже лимита),
           всё равно попадёт в сравнение, но будет явно помечена.
@@ -215,9 +215,9 @@ export function ScoringProfileEditor({ selectedProfileId, onSelectProfileId }: P
       </select>
 
       {showForm && (
-        <div className="flex flex-col gap-3 border border-slate-200 p-3">
-          {error && <div className="text-[12px] text-rose-700">{error}</div>}
-          {saved && !error && <div className="text-[12px] text-emerald-700">Профиль сохранён</div>}
+        <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-muted p-3">
+          {error && <div className="text-[12px] text-danger">{error}</div>}
+          {saved && !error && <div className="text-[12px] text-success">Профиль сохранён</div>}
 
           <div>
             <label className={fieldLabelClass}>Название</label>
@@ -242,8 +242,8 @@ export function ScoringProfileEditor({ selectedProfileId, onSelectProfileId }: P
               {WEIGHT_FIELDS.map(([key, label]) => (
                 <div key={key}>
                   <div className="mb-1 flex items-baseline justify-between">
-                    <span className="text-[12px] text-slate-600">{label}</span>
-                    <span className="text-[12px] font-medium text-slate-900">
+                    <span className="text-[12px] text-text-secondary">{label}</span>
+                    <span className="text-[12px] font-medium text-text-primary">
                       {IMPORTANCE_LEVELS[weights[key] - 1]}
                     </span>
                   </div>
@@ -254,15 +254,15 @@ export function ScoringProfileEditor({ selectedProfileId, onSelectProfileId }: P
                     step={1}
                     value={weights[key]}
                     onChange={(e) => handleWeightChange(key, Number(e.target.value))}
-                    className="w-full accent-blue-600"
+                    className="w-full accent-accent"
                   />
                 </div>
               ))}
             </div>
 
             <div className="mt-3">
-              <p className="mb-1.5 text-[11px] text-slate-400">Как это распределится в итоговом балле:</p>
-              <div className="flex h-2 w-full overflow-hidden bg-slate-100">
+              <p className="mb-1.5 text-[11px] text-text-secondary">Как это распределится в итоговом балле:</p>
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface-muted">
                 {WEIGHT_FIELDS.map(([key, , color]) => {
                   const total = WEIGHT_FIELDS.reduce((sum, [k]) => sum + weights[k], 0) || 1;
                   return (
@@ -273,12 +273,12 @@ export function ScoringProfileEditor({ selectedProfileId, onSelectProfileId }: P
                   );
                 })}
               </div>
-              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-text-secondary">
                 {WEIGHT_FIELDS.map(([key, label, color]) => {
                   const total = WEIGHT_FIELDS.reduce((sum, [k]) => sum + weights[k], 0) || 1;
                   return (
                     <span key={key} className="inline-flex items-center gap-1">
-                      <span className="inline-block h-1.5 w-1.5 shrink-0" style={{ backgroundColor: color }} />
+                      <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
                       {label}: {Math.round((weights[key] / total) * 100)}%
                     </span>
                   );
@@ -289,15 +289,17 @@ export function ScoringProfileEditor({ selectedProfileId, onSelectProfileId }: P
 
           <div>
             <span className={fieldLabelTextClass}>Жёсткие ограничения</span>
-            <p className="mt-1 text-[12px] leading-snug text-slate-400">
+            <p className="mt-1 text-[12px] leading-snug text-text-secondary">
               Необязательно — оставьте поле пустым, если ограничение не нужно.
             </p>
             <div className="mt-1.5 flex flex-col gap-2">
               {CONSTRAINT_FIELDS.map(([key, label, unit]) => (
-                <label key={key} className="text-[12px] text-slate-600">
+                <label key={key} className="text-[12px] text-text-secondary">
                   {label}, {unit}
                   <input
                     type="number"
+                    min={0}
+                    step="any"
                     className={`${inputClass} mt-1`}
                     value={constraints[key]}
                     onChange={(e) => {
@@ -314,7 +316,7 @@ export function ScoringProfileEditor({ selectedProfileId, onSelectProfileId }: P
             <button
               type="button"
               onClick={handleSaveChanges}
-              className="cursor-pointer bg-slate-900 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-slate-700"
+              className="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white hover:bg-accent-hover"
             >
               {isEditingExisting ? "Сохранить изменения" : "Создать профиль"}
             </button>
@@ -323,14 +325,14 @@ export function ScoringProfileEditor({ selectedProfileId, onSelectProfileId }: P
                 <button
                   type="button"
                   onClick={handleSaveAsNew}
-                  className="cursor-pointer border border-slate-300 px-3 py-1.5 text-[13px] font-medium text-slate-700 hover:border-slate-900 hover:text-slate-900"
+                  className="cursor-pointer rounded-lg border border-border px-3 py-1.5 text-[13px] font-medium text-text-primary hover:border-accent hover:text-accent"
                 >
                   Сохранить как новый
                 </button>
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className="cursor-pointer px-3 py-1.5 text-[13px] font-medium text-rose-600 hover:text-rose-800"
+                  className="cursor-pointer rounded-lg px-3 py-1.5 text-[13px] font-medium text-danger hover:bg-danger-bg"
                 >
                   Удалить
                 </button>

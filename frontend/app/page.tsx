@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AppHeader } from "@/components/AppHeader";
 import { MapView } from "@/components/MapView";
 import { ControlPanel } from "@/components/ControlPanel";
 import { ResultsPanel } from "@/components/ResultsPanel";
 import { AnalysisProgress } from "@/components/AnalysisProgress";
+import { Sidebar } from "@/components/Sidebar";
+import { TopBar } from "@/components/TopBar";
 import { analyzeLocation, fetchBusinessTypes } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
 import type { AnalyzeResponse, BusinessType } from "@/lib/types";
@@ -66,54 +67,58 @@ export default function Home() {
   if (!user) return null;
 
   return (
-    <div className="flex h-screen flex-col bg-white">
-      <AppHeader
-        title="Оценка локации для офлайн-бизнеса"
-        subtitle="Кликните на карту или найдите адрес, чтобы начать"
-        active="single"
-        user={user}
-        onLogout={logout}
-      />
+    <div className="flex h-screen bg-background">
+      <Sidebar active="single" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar
+          title="Оценка локации для офлайн-бизнеса"
+          subtitle="Кликните на карту или найдите адрес, чтобы начать"
+          user={user}
+          onLogout={logout}
+        />
 
-      <div className="grid flex-1 grid-cols-1 gap-px overflow-hidden bg-slate-200 md:grid-cols-[380px_1fr]">
-        <div className="flex flex-col gap-4 overflow-y-auto bg-white p-5">
-          <ControlPanel
-            businessTypes={businessTypes}
-            businessType={businessType}
-            onBusinessTypeChange={setBusinessType}
-            customBusinessLabel={customBusinessLabel}
-            onCustomBusinessLabelChange={setCustomBusinessLabel}
-            radiusM={radiusM}
-            onRadiusChange={setRadiusM}
-            rentOverride={rentOverride}
-            onRentOverrideChange={setRentOverride}
-            rentableArea={rentableArea}
-            onRentableAreaChange={setRentableArea}
-            hasRenovation={hasRenovation}
-            onHasRenovationChange={setHasRenovation}
-            hasPoint={!!point}
-            loading={loading}
-            onAnalyze={handleAnalyze}
-            onAddressSelect={handleAddressSelect}
-          />
+        <div className="grid flex-1 grid-cols-1 gap-4 overflow-hidden p-4 md:grid-cols-[380px_1fr]">
+          <div className="flex flex-col gap-4 overflow-y-auto">
+            <ControlPanel
+              businessTypes={businessTypes}
+              businessType={businessType}
+              onBusinessTypeChange={setBusinessType}
+              customBusinessLabel={customBusinessLabel}
+              onCustomBusinessLabelChange={setCustomBusinessLabel}
+              radiusM={radiusM}
+              onRadiusChange={setRadiusM}
+              rentOverride={rentOverride}
+              onRentOverrideChange={setRentOverride}
+              rentableArea={rentableArea}
+              onRentableAreaChange={setRentableArea}
+              hasRenovation={hasRenovation}
+              onHasRenovationChange={setHasRenovation}
+              hasPoint={!!point}
+              loading={loading}
+              onAnalyze={handleAnalyze}
+              onAddressSelect={handleAddressSelect}
+            />
 
-          {loading && <AnalysisProgress />}
+            {loading && <AnalysisProgress />}
 
-          {error && (
-            <div className="border border-rose-200 bg-rose-50 px-3 py-2.5 text-[13px] text-rose-700">{error}</div>
-          )}
+            {error && (
+              <div className="rounded-xl border border-danger/30 bg-danger-bg px-3 py-2.5 text-[13px] text-danger">
+                {error}
+              </div>
+            )}
 
-          {result && !loading && <ResultsPanel data={result} />}
-        </div>
+            {result && !loading && <ResultsPanel data={result} />}
+          </div>
 
-        <div className="min-h-[300px] bg-white p-5">
-          <MapView
-            point={point}
-            radiusM={radiusM}
-            points={result?.points ?? []}
-            onMapClick={(lat, lng) => setPoint({ lat, lng })}
-            flyToToken={mapZoomToken}
-          />
+          <div className="min-h-[300px]">
+            <MapView
+              point={point}
+              radiusM={radiusM}
+              points={result?.points ?? []}
+              onMapClick={(lat, lng) => setPoint({ lat, lng })}
+              flyToToken={mapZoomToken}
+            />
+          </div>
         </div>
       </div>
     </div>

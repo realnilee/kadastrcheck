@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { Circle, CircleMarker, Map as LeafletMap, Marker, Polygon, Polyline } from "leaflet";
+import { escapeHtml } from "@/lib/escapeHtml";
 import { TILE_LAYER_ATTRIBUTION, TILE_LAYER_MAX_ZOOM, TILE_LAYER_URL } from "@/lib/mapTiles";
 import { CATEGORY_COLOR } from "@/lib/pointCategories";
 import type { AreaBoundary, CandidatePoint, LatLng, MapPointDto } from "@/lib/types";
@@ -116,15 +117,20 @@ export function ComparisonMapView({
     markersRef.current = points.map((p, i) => {
       const icon = L.divIcon({
         className: "",
-        html: `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;background:#2563eb;color:#fff;font-size:11px;font-weight:600;border:2px solid #fff;border-radius:2px;">${
+        html: `<div style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;background:#2563eb;color:#fff;font-size:11px;font-weight:600;border:2px solid #fff;border-radius:9999px;box-shadow:0 2px 6px rgba(15,23,42,0.25);">${
           i + 1
         }</div>`,
-        iconSize: [22, 22],
-        iconAnchor: [11, 11],
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
       });
       const addressSuffix = p.address ? ` (${p.address})` : "";
       const marker = L.marker([p.lat, p.lng], { icon })
-        .bindTooltip(`${i + 1}. ${p.label}${addressSuffix}${readOnly ? "" : " — нажмите, чтобы убрать"}`)
+        // p.label — текст пользователя (низкий риск), p.address — из обратного геокодинга
+        // Nominatim (редактируемые OSM-данные) — оба экранируем, Leaflet рендерит tooltip
+        // как сырой HTML (см. lib/escapeHtml.ts).
+        .bindTooltip(
+          `${i + 1}. ${escapeHtml(p.label)}${escapeHtml(addressSuffix)}${readOnly ? "" : " — нажмите, чтобы убрать"}`
+        )
         .addTo(map);
       if (!readOnly) {
         marker.on("click", () => onRemovePointRef.current?.(i));
@@ -159,7 +165,7 @@ export function ComparisonMapView({
         fillColor: CATEGORY_COLOR[p.category],
         fillOpacity: 0.9,
       })
-        .bindTooltip(`${p.name}${ratingSuffix}`)
+        .bindTooltip(`${escapeHtml(p.name)}${escapeHtml(ratingSuffix)}`)
         .addTo(map);
     });
   }, [resultPoints]);
@@ -207,7 +213,7 @@ export function ComparisonMapView({
   }, [areaShape]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden border border-slate-200">
+    <div className="relative h-full w-full overflow-hidden rounded-xl border border-border shadow-sm">
       <div ref={containerRef} className="h-full w-full" />
     </div>
   );

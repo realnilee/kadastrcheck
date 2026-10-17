@@ -1,10 +1,14 @@
 import type {
   AnalyzeRequest,
   AnalyzeResponse,
+  AreaBoundary,
   BusinessType,
+  CandidatePointsResponse,
   ComparisonCreateRequest,
   ComparisonStatus,
   ComparisonSummary,
+  GeocodeAreaResult,
+  GeocodeResult,
   ScoringProfile,
   ScoringProfileIn,
   User,
@@ -14,6 +18,27 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8
 
 async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${API_BASE_URL}${path}`, { ...init, credentials: "include" });
+}
+
+/** FastAPI отдаёт ошибки как {"detail": "текст"} или, для 422 валидации, как
+ * {"detail": [{"msg": "...", "loc": [...], ...}, ...]} — без разбора пользователь видел
+ * сырой JSON прямо в блоке ошибки. Разбираем в читаемую строку, с запасным вариантом
+ * на случай нестандартного тела ответа. */
+async function extractErrorDetail(res: Response): Promise<string> {
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    return `${res.status}`;
+  }
+  const detail = (body as { detail?: unknown })?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((e) => (e && typeof e === "object" && "msg" in e ? String((e as { msg: unknown }).msg) : JSON.stringify(e)))
+      .join("; ");
+  }
+  return `${res.status}`;
 }
 
 export async function fetchBusinessTypes(): Promise<BusinessType[]> {
@@ -31,8 +56,7 @@ export async function analyzeLocation(req: AnalyzeRequest): Promise<AnalyzeRespo
     body: JSON.stringify(req),
   });
   if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(`Ошибка анализа (${res.status}): ${detail}`);
+    throw new Error(`Ошибка анализа: ${await extractErrorDetail(res)}`);
   }
   return res.json();
 }
@@ -107,8 +131,7 @@ export async function createComparison(req: ComparisonCreateRequest): Promise<Co
     body: JSON.stringify(req),
   });
   if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(`Не удалось запустить сравнение (${res.status}): ${detail}`);
+    throw new Error(`Не удалось запустить сравнение: ${await extractErrorDetail(res)}`);
   }
   return res.json();
 }
@@ -116,7 +139,60 @@ export async function createComparison(req: ComparisonCreateRequest): Promise<Co
 export async function fetchComparisonStatus(id: number): Promise<ComparisonStatus> {
   const res = await apiFetch(`/api/comparisons/${id}`);
   if (!res.ok) {
-    throw new Error(`Не удалось получить статус сравнения: ${res.status}`);
+    throw new Error(`Не удалось получить статус сравнения: ${await extractErrorDetail(res)}`);
+  }
+  return res.json();
+}
+
+export async function cancelComparison(id: number): Promise<ComparisonStatus> {
+  const res = await apiFetch(`/api/comparisons/${id}/cancel`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`Не удалось отменить сравнение: ${await extractErrorDetail(res)}`);
+  }
+  return res.json();
+}
+
+// Геокодинг (Nominatim) проксируется через бэкенд, а не вызывается прямо из браузера —
+// там легко держать одну общую на всех пользователей очередь запросов и соблюдать
+// лимит сервиса в 1 запрос/сек (см. backend/app/services/nominatim_client.py), что
+// клиентский debounce в одной вкладке физически не гарантирует при нескольких
+// одновременных пользователях продукта.
+export async function geocodeSearch(query: string): Promise<GeocodeResult[]> {
+  const res = await apiFetch(`/api/geocode/search?q=${encodeURIComponent(query)}`);
+  if (!res.ok) {
+    throw new Error(`Не удалось найти адрес: ${await extractErrorDetail(res)}`);
+  }
+  return res.json();
+}
+
+export async function geocodeReverse(lat: number, lng: number): Promise<{ display_name?: string }> {
+  const res = await apiFetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+  if (!res.ok) {
+    throw new Error(`Не удалось определить адрес: ${await extractErrorDetail(res)}`);
+  }
+  return res.json();
+}
+
+export async function geocodeArea(query: string): Promise<GeocodeAreaResult> {
+  const res = await apiFetch(`/api/geocode/area?q=${encodeURIComponent(query)}`);
+  if (!res.ok) {
+    throw new Error(`Не удалось найти район: ${await extractErrorDetail(res)}`);
+  }
+  return res.json();
+}
+
+export async function fetchCandidatePoints(area: AreaBoundary, maxPoints: number): Promise<CandidatePointsResponse> {
+  const areaPayload =
+    area.type === "circle"
+      ? { type: "circle" as const, center: area.center, radius_m: area.radiusM }
+      : { type: "polygon" as const, rings: area.rings };
+  const res = await apiFetch("/api/candidate-points", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ area: areaPayload, max_points: maxPoints }),
+  });
+  if (!res.ok) {
+    throw new Error(`Не удалось подобрать точки по реальным зданиям: ${await extractErrorDetail(res)}`);
   }
   return res.json();
 }

@@ -1,8 +1,40 @@
-fastapi==0.115.0
-uvicorn[standard]==0.32.0
-httpx==0.27.2
-pydantic==2.9.2
-python-dotenv==1.0.1
+# Полный зафиксированный набор зависимостей (прямых и транзитивных), снятый
+# `pip freeze` с работающего окружения — чтобы `pip install -r requirements.txt`
+# на любой другой машине гарантированно ставил ТЕ ЖЕ версии, а не "что подвернётся"
+# по диапазону версий. Тестовые зависимости (pytest и т.п.) — отдельно, в
+# requirements-dev.txt.
+annotated-types==0.8.0
 anthropic==0.39.0
+anyio==4.15.1
 bcrypt==4.2.0
-pyjwt==2.9.0
+certifi==2026.7.22
+click==8.5.0
+colorama==0.4.6
+distro==1.9.0
+fastapi==0.115.0
+h11==0.16.0
+httpcore==1.0.9
+httptools==0.8.0
+httpx==0.27.2
+idna==3.20
+jiter==0.17.0
+numpy==2.5.4
+orjson==3.13.0
+# Overture Maps Places — бесплатный источник точек организаций без ключа/регистрации,
+# см. app/services/overture_client.py. Тянет pyarrow/shapely/numpy/pyfiglet/tqdm.
+overturemaps==1.0.2
+pyarrow==26.0.0
+pydantic==2.9.2
+pydantic_core==2.23.4
+pyfiglet==1.0.4
+PyJWT==2.9.0
+python-dotenv==1.0.1
+PyYAML==6.0.3
+shapely==2.2.0
+sniffio==1.3.1
+starlette==0.38.6
+tqdm==4.70.1
+typing_extensions==4.16.0
+uvicorn==0.32.0
+watchfiles==1.3.0
+websockets==17.1

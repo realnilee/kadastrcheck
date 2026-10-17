@@ -8,18 +8,19 @@ set_cached) остаётся на стороне вызывающего кода
 
 import asyncio
 import math
+import time
 
 from fastapi import HTTPException
 
-from .. import config, schemas
-from ..business_types import BUSINESS_TYPES, INFRA_OSM_TAGS, INFRA_QUERIES
+from .. import schemas
+from ..business_types import BUSINESS_TYPES, INFRA_OSM_TAGS, INFRA_OVERTURE_CATEGORIES
 from . import (
     business_type_resolver,
     cadastre_client,
-    gis2_client,
     llm_analysis,
     llm_provider,
     osm_client,
+    overture_client,
     population,
     rent_estimator,
     scoring,
@@ -35,17 +36,23 @@ RENOVATION_READY_COST_SHARE = 0.3
 # растягивать анализ до бесконечности, если что-то пошло не так.
 CADASTRE_TIMEOUT_S = 45
 
-# Лимит результатов на один поисковый термин 2ГИС — несколько терминов на тип бизнеса
-# (см. business_types.py) всё равно дают хорошее покрытие в сумме, а это ограничивает
-# худший случай по числу запросов/страниц на один анализ.
-GIS2_PER_QUERY_LIMIT = 30
+# Жёсткий потолок на суммарное время OSM-запроса (включая его собственные ретраи —
+# osm_client сам повторяет при 429/504 с паузами, в худшем случае это могло растягиваться
+# на несколько минут на одну точку без какого-либо внешнего предела). При 40 точках
+# подряд в автоподборе одна "плохая" точка не должна была раньше блокировать всё сравнение
+# на неопределённое время — теперь ограничена, как и запрос к кадастру НСПД.
+OSM_TIMEOUT_S = 90
+
+
+def _place_key(p: dict) -> object:
+    return p.get("id") or (p["name"], round(p["lat"], 5), round(p["lng"], 5))
 
 
 def _dedupe_by_id(places: list[dict]) -> list[dict]:
     seen: set[object] = set()
     result = []
     for p in places:
-        key = p.get("id") or (p["name"], round(p["lat"], 5), round(p["lng"], 5))
+        key = _place_key(p)
         if key in seen:
             continue
         seen.add(key)
@@ -53,41 +60,69 @@ def _dedupe_by_id(places: list[dict]) -> list[dict]:
     return result
 
 
-async def _competitor_points(lat: float, lng: float, radius_m: int, queries: list[str], osm_tags: list[tuple[str, str]]):
-    if config.GIS2_API_KEY:
+def _exclude_duplicates(infra_places: list[dict], competitor_places: list[dict]) -> list[dict]:
+    """Некоторые категории инфраструктуры (INFRA_OSM_TAGS/INFRA_OVERTURE_CATEGORIES в
+    business_types.py) намеренно пересекаются с osm_tags/overture_categories какого-то
+    конкретного типа бизнеса — например shop=supermarket одновременно и "конкурент"
+    для типа "grocery", и обычная инфраструктура для всех остальных типов. Без этой
+    фильтрации один и тот же физический супермаркет показывался бы на карте ДВАЖДЫ
+    (как конкурент И как инфраструктура) именно для анализа продуктового магазина —
+    держать списки тегов вручную непересекающимися было бы хрупко при любом новом
+    типе бизнеса, поэтому фильтруем результат, а не входные списки тегов."""
+    competitor_keys = {_place_key(p) for p in competitor_places}
+    return [p for p in infra_places if _place_key(p) not in competitor_keys]
+
+
+async def _competitor_points(
+    lat: float,
+    lng: float,
+    radius_m: int,
+    osm_tags: list[tuple[str, str]],
+    overture_categories: list[str],
+    *,
+    fast: bool,
+):
+    # 2ГИС/Яндекс.Карты сознательно убраны из цепочки источников (искать по истории
+    # git services/gis2_client.py и services/yandex_client.py, если понадобится
+    # вернуть) — оба требуют платного доступа для автоматизированных запросов, а
+    # Overture Maps (бесплатно, без ключа) на практике даёт заметно больше
+    # конкурентов, чем голый OSM — см. overture_client.py. Overture пропускается в
+    # быстром скрининге автоподбора — сам запрос стабильно занимает ~7с (задержка
+    # на стороне Overture, не наша).
+    if not fast:
         try:
-            batches = await asyncio.gather(
-                *(gis2_client.search_places(lat, lng, radius_m, q, limit=GIS2_PER_QUERY_LIMIT) for q in queries)
-            )
-            places = _dedupe_by_id([p for batch in batches for p in batch])
-            return places, "2gis"
-        except gis2_client.Gis2Error:
+            places = await overture_client.search_places(lat, lng, radius_m, overture_categories)
+            if places:
+                return places, "overture"
+        except overture_client.OvertureError:
             pass
     try:
-        places = await osm_client.fetch_poi_by_tags(lat, lng, radius_m, osm_tags)
-    except osm_client.OsmError:
+        places = await asyncio.wait_for(osm_client.fetch_poi_by_tags(lat, lng, radius_m, osm_tags), timeout=OSM_TIMEOUT_S)
+    except (osm_client.OsmError, asyncio.TimeoutError):
         places = []
     return places, "osm_fallback"
 
 
-async def _infra_points(lat: float, lng: float, radius_m: int):
-    if config.GIS2_API_KEY:
+async def _infra_points(lat: float, lng: float, radius_m: int, *, fast: bool):
+    if not fast:
         try:
-            batches = await asyncio.gather(
-                *(gis2_client.search_places(lat, lng, radius_m, q, limit=20) for q in INFRA_QUERIES)
-            )
-            places = _dedupe_by_id([p for batch in batches for p in batch])
-            return places, "2gis"
-        except gis2_client.Gis2Error:
+            places = await overture_client.search_places(lat, lng, radius_m, INFRA_OVERTURE_CATEGORIES)
+            if places:
+                return places, "overture"
+        except overture_client.OvertureError:
             pass
     try:
-        places = await osm_client.fetch_poi_by_tags(lat, lng, radius_m, INFRA_OSM_TAGS)
-    except osm_client.OsmError:
+        places = await asyncio.wait_for(osm_client.fetch_poi_by_tags(lat, lng, radius_m, INFRA_OSM_TAGS), timeout=OSM_TIMEOUT_S)
+    except (osm_client.OsmError, asyncio.TimeoutError):
         places = []
     return places, "osm_fallback"
 
 
-async def run_analysis(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
+async def run_analysis(req: schemas.AnalyzeRequest, *, fast: bool = False) -> schemas.AnalyzeResponse:
+    """fast=True пропускает кадастр НСПД (до 45с на точку) и AI-резюме — оба не участвуют
+    в расчёте scores/баллов (только структурные метрики: население/конкуренты/аренда),
+    так что для этапа отбора в автоподборе по району (jobs.py) это честное ускорение,
+    а не урезание данных, влияющих на ранжирование."""
     warnings: list[str] = []
     custom_label = (req.custom_business_label or "").strip()
 
@@ -105,8 +140,11 @@ async def run_analysis(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
         if not bt:
             raise HTTPException(status_code=400, detail=f"Неизвестный тип бизнеса: {req.business_type}")
 
-    if not config.GIS2_API_KEY:
-        warnings.append("Ключ 2ГИС не задан — точки организаций взяты из OSM и могут быть неполными для РФ.")
+    # Раньше здесь было предупреждение "ни 2ГИС, ни Яндекс не настроены — данные из OSM
+    # и могут быть неполными". Убрано: теперь при отсутствии обоих ключей система сначала
+    # пробует Overture Maps (бесплатно, без ключа, заметно плотнее голого OSM — см.
+    # overture_client.py) и только при его сбое/отсутствии данных откатывается на OSM.
+    # Реальный источник для конкретного ответа виден в data_quality/data_provenance.
 
     empty_area_data = {
         "buildings": [],
@@ -123,15 +161,17 @@ async def run_analysis(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
         cadastre_objects,
     ) = await asyncio.gather(
         _safe(
-            osm_client.fetch_area_data(req.lat, req.lng, req.radius_m),
+            asyncio.wait_for(osm_client.fetch_area_data(req.lat, req.lng, req.radius_m), timeout=OSM_TIMEOUT_S),
             empty_area_data,
             "застройка/офисы/транспорт/дороги из OSM",
             warnings,
         ),
-        _competitor_points(req.lat, req.lng, req.radius_m, bt.gis2_queries, bt.osm_tags),
-        _infra_points(req.lat, req.lng, req.radius_m),
+        _competitor_points(req.lat, req.lng, req.radius_m, bt.osm_tags, bt.overture_categories, fast=fast),
+        _infra_points(req.lat, req.lng, req.radius_m, fast=fast),
         rent_estimator.estimate_rent(req.lat, req.lng, req.rent_override_per_m2),
-        _safe(
+        asyncio.sleep(0, result=None)
+        if fast
+        else _safe(
             asyncio.wait_for(
                 cadastre_client.fetch_cadastral_objects_in_radius(req.lat, req.lng, req.radius_m),
                 timeout=CADASTRE_TIMEOUT_S,
@@ -141,6 +181,7 @@ async def run_analysis(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
             warnings,
         ),
     )
+    infra_places = _exclude_duplicates(infra_places, competitor_places)
     buildings = area_data["buildings"]
     office_buildings = area_data["office_buildings"]
     office_points = area_data["office_points"]
@@ -225,12 +266,11 @@ async def run_analysis(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
     for p in cadastre_objects or []:
         points.append(_to_map_point(p, req.lat, req.lng, "cadastre", "nspd"))
 
-    if competitors_source == "osm_fallback" and config.GIS2_API_KEY:
+    if competitors_source == "osm_fallback" and not fast:
         warnings.append(
-            "Ключ 2ГИС подключён, но не вернул данные для этого места — вероятно, ключ "
-            "выдан не на российский регион (бывает с пробными ключами). Конкуренты и "
-            "инфраструктура получены из OSM — это не ошибка с твоей стороны, просто "
-            "менее полный источник для РФ."
+            "Overture Maps не дал результата для этого места (бесплатный источник "
+            "без ключа, см. data_provenance) — конкуренты и инфраструктура получены "
+            "из OSM, менее полного источника для РФ."
         )
 
     top_competitors = sorted(
@@ -239,25 +279,45 @@ async def run_analysis(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
         reverse=True,
     )[:5]
 
-    llm_summary = ""
-    try:
-        llm_summary = await llm_analysis.generate_summary(
-            {
-                "lat": req.lat,
-                "lng": req.lng,
-                "radius_m": req.radius_m,
-                "business_label": bt.label,
-                "data_source_note": "2ГИС" if competitors_source == "2gis" else "OpenStreetMap (без ключа 2ГИС)",
-                "top_competitors": top_competitors,
-                **metrics.model_dump(),
-            }
-        )
-    except llm_provider.LlmError as e:
-        warnings.append(f"Не удалось получить AI-резюме: {e}")
-        llm_summary = (
-            "AI-резюме недоступно: не удалось связаться с LLM-провайдером. "
-            "Численные метрики ниже рассчитаны и доступны."
-        )
+    if fast:
+        llm_summary = "AI-резюме не создавалось на этапе быстрого отбора — появится, если точка попадёт в финал."
+    else:
+        try:
+            llm_summary = await llm_analysis.generate_summary(
+                {
+                    "lat": req.lat,
+                    "lng": req.lng,
+                    "radius_m": req.radius_m,
+                    "business_label": bt.label,
+                    "data_source_note": "Overture Maps" if competitors_source == "overture" else "OpenStreetMap",
+                    "top_competitors": top_competitors,
+                    **metrics.model_dump(),
+                }
+            )
+        except llm_provider.LlmError as e:
+            warnings.append(f"Не удалось получить AI-резюме: {e}")
+            llm_summary = (
+                "AI-резюме недоступно: не удалось связаться с LLM-провайдером. "
+                "Численные метрики ниже рассчитаны и доступны."
+            )
+
+    data_provenance = _build_data_provenance(
+        area_data=area_data,
+        empty_area_data=empty_area_data,
+        competitors_source=competitors_source,
+        infra_source=infra_source,
+        rent_source=rent_source,
+        cadastre_objects=cadastre_objects,
+        fast=fast,
+    )
+    cost_breakdown = _build_cost_breakdown(
+        rent_per_m2_month=rent_per_m2_month,
+        typical_area_m2=typical_area_m2,
+        area_source=area_source,
+        has_renovation=req.has_renovation,
+        rent_override_per_m2=req.rent_override_per_m2,
+        fitout_cost_per_m2=fitout_cost_per_m2,
+    )
 
     return schemas.AnalyzeResponse(
         metrics=metrics,
@@ -270,7 +330,162 @@ async def run_analysis(req: schemas.AnalyzeRequest) -> schemas.AnalyzeResponse:
             warnings=warnings,
         ),
         cached=False,
+        data_provenance=data_provenance,
+        cost_breakdown=cost_breakdown,
     )
+
+
+def _build_data_provenance(
+    *,
+    area_data: dict,
+    empty_area_data: dict,
+    competitors_source: str,
+    infra_source: str,
+    rent_source: str,
+    cadastre_objects: list | None,
+    fast: bool,
+) -> schemas.DataProvenance:
+    """Откуда взялось каждое смысловое число в ответе и насколько ему можно доверять.
+    На уровне категорий (не отдельных полей) — см. комментарий у DataProvenance в schemas.py."""
+    now = time.time()
+    population_ok = area_data is not empty_area_data  # _safe() возвращает тот же объект при сбое
+    population = schemas.DataSourceInfo(
+        source="OpenStreetMap (застройка в радиусе)",
+        method="calculated",
+        is_estimated=True,
+        status="ok" if population_ok else "unavailable",
+        fetched_at=now,
+        error=None if population_ok else "Не удалось получить данные о застройке из OSM (Overpass)",
+    )
+
+    def _places_provenance(source: str, provider_name: str) -> schemas.DataSourceInfo:
+        # "2gis"/"yandex" тут не встречаются у новых ответов (оба источника убраны
+        # из цепочки — см. _competitor_points/_infra_points), но остаются валидными
+        # значениями в schemas.py ради старых закэшированных ответов/сравнений.
+        if source == "overture":
+            return schemas.DataSourceInfo(
+                source="Overture Maps Places (открытый датасет, Meta/Microsoft/Foursquare)",
+                method="api",
+                is_estimated=False,
+                status="ok",
+                fetched_at=now,
+            )
+        return schemas.DataSourceInfo(
+            source=f"OpenStreetMap — резервный источник ({provider_name})",
+            method="api",
+            is_estimated=True,
+            status="partial",
+            fetched_at=now,
+            error="Overture Maps не дал данных для этого места — покрытие организаций в OSM для РФ обычно менее полное.",
+        )
+
+    competitors = _places_provenance(competitors_source, "конкуренты")
+    infra = _places_provenance(infra_source, "инфраструктура")
+
+    rent_provenance_map: dict[str, tuple[str, bool, str]] = {
+        "user_override": ("Введено пользователем", False, "ok"),
+        "reference_table": ("Справочник по районам (ориентировочный, не биржевые данные)", True, "ok"),
+        "distance_estimate": ("Модель затухания от центра ближайшего города", True, "partial"),
+        "citywide_default": ("Средняя по городу (город вне справочника)", True, "insufficient_data"),
+    }
+    rent_name, rent_is_estimated, rent_status = rent_provenance_map.get(
+        rent_source, (rent_source, True, "partial")
+    )
+    rent = schemas.DataSourceInfo(
+        source=rent_name,
+        method="user_input" if rent_source == "user_override" else "calculated",
+        is_estimated=rent_is_estimated,
+        status=rent_status,
+        fetched_at=now,
+    )
+
+    if fast:
+        cadastre = schemas.DataSourceInfo(
+            source="НСПД (nspd.gov.ru)",
+            method="unavailable",
+            is_estimated=False,
+            status="unavailable",
+            fetched_at=now,
+            error="Пропущено на этапе быстрого отбора — не влияет на балл, запрашивается только для финалистов.",
+        )
+    elif cadastre_objects is None:
+        cadastre = schemas.DataSourceInfo(
+            source="НСПД (nspd.gov.ru)",
+            method="unavailable",
+            is_estimated=False,
+            status="unavailable",
+            fetched_at=now,
+            error="НСПД не ответил или недоступен с текущего IP (источник экспериментальный, работает не всегда).",
+        )
+    else:
+        cadastre = schemas.DataSourceInfo(
+            source="НСПД (nspd.gov.ru) — данные ЕГРН",
+            method="api",
+            is_estimated=False,
+            status="ok",
+            fetched_at=now,
+        )
+
+    return schemas.DataProvenance(
+        population=population, competitors=competitors, infra=infra, rent=rent, cadastre=cadastre
+    )
+
+
+# Доли на статьи, для которых нет отдельного измеренного источника (нет данных, из
+# которых можно было бы вывести именно долю ремонта vs оборудования или размер резерва
+# "от чего-то") — честно помечены как допущение в CostBreakdown.assumptions, а не
+# выдаются за измеренную величину.
+_MISC_COST_SHARE = {"low": 0.03, "base": 0.05, "high": 0.08}
+_CONTINGENCY_SHARE = {"low": 0.05, "base": 0.10, "high": 0.15}
+_RENOVATION_MULTIPLIER = {"low": 0.8, "base": 1.0, "high": 1.3}
+
+
+def _build_cost_breakdown(
+    *,
+    rent_per_m2_month: float,
+    typical_area_m2: float,
+    area_source: str,
+    has_renovation: bool,
+    rent_override_per_m2: float | None,
+    fitout_cost_per_m2: float,
+) -> schemas.CostBreakdown:
+    monthly_rent = rent_per_m2_month * typical_area_m2
+    # Депозит + первый месяц аренды — тот же смысл, что раньше был в RENT_BUFFER_MONTHS.
+    security_deposit = monthly_rent * RENT_BUFFER_MONTHS
+
+    scenarios = []
+    for label in ("low", "base", "high"):
+        renovation_cost = fitout_cost_per_m2 * typical_area_m2 * _RENOVATION_MULTIPLIER[label]
+        # Оборудование не выделяем отдельной суммой — нет источника данных, из которого
+        # можно честно вывести долю "ремонт vs оборудование" (см. bt.fitout_cost_per_m2
+        # в business_types.py — это одна комбинированная оценка, не две раздельные).
+        equipment_cost = 0.0
+        misc_cost = (security_deposit + renovation_cost) * _MISC_COST_SHARE[label]
+        contingency = (security_deposit + renovation_cost + misc_cost) * _CONTINGENCY_SHARE[label]
+        one_time_total = security_deposit + renovation_cost + equipment_cost + misc_cost + contingency
+        scenarios.append(
+            schemas.CostScenario(
+                label=label,
+                monthly_rent=round(monthly_rent, 0),
+                security_deposit=round(security_deposit, 0),
+                renovation_cost=round(renovation_cost, 0),
+                equipment_cost=round(equipment_cost, 0),
+                misc_cost=round(misc_cost, 0),
+                contingency=round(contingency, 0),
+                one_time_total=round(one_time_total, 0),
+                monthly_fixed_total=round(monthly_rent, 0),
+            )
+        )
+
+    assumptions = [
+        f"Аренда {'введена пользователем вручную' if rent_override_per_m2 is not None else 'оценена системой (не биржевые данные, см. происхождение данных)'}: {rent_per_m2_month:.0f} ₽/м²/мес, одинакова для всех трёх сценариев.",
+        f"Площадь помещения {'введена пользователем' if area_source == 'user_provided' else 'взята как типичная для выбранного типа бизнеса'}: {typical_area_m2:.0f} м².",
+        f"Ремонт/оборудование {'уменьшены (помещение уже с отделкой)' if has_renovation else 'по полной стоимости отделки с нуля'} — оценка по справочнику типов бизнеса, не коммерческое предложение подрядчика.",
+        "Прочие расходы и резерв на непредвиденное — доля от суммы выше (3-8% и 5-15% по сценариям), это допущение для ориентира, а не измеренная величина.",
+        "Ежемесячные постоянные расходы ниже включают только аренду — коммунальные платежи, зарплата и налоги не оцениваются (нет источника данных для них).",
+    ]
+
+    return schemas.CostBreakdown(scenarios=scenarios, assumptions=assumptions)
 
 
 async def _safe(coro, default, label: str, warnings: list[str]):

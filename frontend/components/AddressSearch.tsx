@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { geocodeSearch } from "@/lib/api";
 import type { GeocodeResult } from "@/lib/types";
 import { fieldLabelClass, inputClass } from "./ControlPanel";
 
@@ -29,13 +30,7 @@ export function AddressSearch({ onSelect }: Props) {
     debounceRef.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const url = new URL("https://nominatim.openstreetmap.org/search");
-        url.searchParams.set("q", query);
-        url.searchParams.set("format", "json");
-        url.searchParams.set("limit", "5");
-        url.searchParams.set("accept-language", "ru");
-        const res = await fetch(url.toString());
-        const data: GeocodeResult[] = await res.json();
+        const data = await geocodeSearch(query);
         setResults(data);
         setOpen(true);
       } catch {
@@ -71,17 +66,17 @@ export function AddressSearch({ onSelect }: Props) {
         />
         {loading && (
           <span
-            className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin rounded-full border-[1.5px] border-slate-300 border-t-slate-600"
+            className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin rounded-full border-[1.5px] border-border border-t-text-secondary"
             aria-hidden="true"
           />
         )}
       </div>
       {open && results.length > 0 && (
-        <ul className="absolute z-[1100] mt-px max-h-60 w-full overflow-y-auto border border-slate-300 bg-white">
+        <ul className="absolute z-[1100] mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-surface shadow-lg">
           {results.map((r, i) => (
             <li
               key={i}
-              className="cursor-pointer border-b border-slate-100 px-3 py-2 text-[13px] text-slate-700 last:border-b-0 hover:bg-slate-50"
+              className="cursor-pointer border-b border-border px-3 py-2 text-[13px] text-text-primary last:border-b-0 hover:bg-surface-muted"
               onClick={() => handlePick(r)}
             >
               {r.display_name}

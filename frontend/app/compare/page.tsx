@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AppHeader } from "@/components/AppHeader";
+import { ArrowLeft } from "lucide-react";
 import { BusinessParamsForm } from "@/components/BusinessParamsForm";
 import { ComparisonMapView } from "@/components/ComparisonMapView";
 import { ComparisonResults } from "@/components/ComparisonResults";
 import { PointsList } from "@/components/PointsList";
-import { Section } from "@/components/ControlPanel";
+import { ScoringProfileEditor } from "@/components/ScoringProfileEditor";
+import { Sidebar } from "@/components/Sidebar";
+import { TopBar } from "@/components/TopBar";
 import { createComparison, fetchBusinessTypes } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
 import { useCandidatePoints } from "@/lib/useCandidatePoints";
@@ -68,80 +70,83 @@ export default function ComparePage() {
   if (!user) return null;
 
   return (
-    <div className="flex h-screen flex-col bg-white">
-      <AppHeader
-        title="Сравнение точек"
-        subtitle="Кликните на карту несколько раз, чтобы накопить точки для сравнения"
-        active="compare"
-        user={user}
-        onLogout={logout}
-      />
+    <div className="flex h-screen bg-background">
+      <Sidebar active="compare" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar
+          title="Сравнение точек"
+          subtitle="Кликните на карту несколько раз, чтобы накопить точки для сравнения"
+          user={user}
+          onLogout={logout}
+        />
 
-      {comparisonId ? (
-        <div className="flex-1 overflow-y-auto bg-white p-5">
-          <div className="mx-auto flex max-w-5xl flex-col gap-4">
-            <button
-              onClick={handleNewComparison}
-              className="cursor-pointer self-start border border-slate-300 px-3 py-1.5 text-[13px] font-medium text-slate-700 hover:border-slate-900 hover:text-slate-900"
-            >
-              ← Новое сравнение
-            </button>
-            <ComparisonResults comparisonId={comparisonId} />
+        {comparisonId ? (
+          <div className="flex-1 overflow-y-auto p-4">
+            <div className="mx-auto flex max-w-5xl flex-col gap-4">
+              <button
+                onClick={handleNewComparison}
+                className="flex cursor-pointer items-center gap-1.5 self-start rounded-lg border border-border px-3 py-1.5 text-[13px] font-medium text-text-primary hover:border-accent hover:text-accent"
+              >
+                <ArrowLeft size={14} />
+                Новое сравнение
+              </button>
+              <ComparisonResults comparisonId={comparisonId} />
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="grid flex-1 grid-cols-1 gap-px overflow-hidden bg-slate-200 md:grid-cols-[380px_1fr]">
-          <div className="flex flex-col gap-4 overflow-y-auto bg-white p-5">
-            <BusinessParamsForm
-              businessTypes={businessTypes}
-              businessType={businessType}
-              onBusinessTypeChange={setBusinessType}
-              customBusinessLabel={customBusinessLabel}
-              onCustomBusinessLabelChange={setCustomBusinessLabel}
-              radiusM={radiusM}
-              onRadiusChange={setRadiusM}
-              radiusLabel="Радиус анализа (общий для всех точек)"
-              rentableArea={rentableArea}
-              onRentableAreaChange={setRentableArea}
-              hasRenovation={hasRenovation}
-              onHasRenovationChange={setHasRenovation}
-              rentOverride={rentOverride}
-              onRentOverrideChange={setRentOverride}
-              profileId={profileId}
-              onProfileIdChange={setProfileId}
-            />
+        ) : (
+          <div className="grid flex-1 grid-cols-1 gap-4 overflow-hidden p-4 md:grid-cols-[380px_1fr]">
+            <div className="flex flex-col gap-4 overflow-y-auto">
+              <BusinessParamsForm
+                businessTypes={businessTypes}
+                businessType={businessType}
+                onBusinessTypeChange={setBusinessType}
+                customBusinessLabel={customBusinessLabel}
+                onCustomBusinessLabelChange={setCustomBusinessLabel}
+                radiusM={radiusM}
+                onRadiusChange={setRadiusM}
+                radiusLabel="Радиус анализа (общий для всех точек)"
+                rentableArea={rentableArea}
+                onRentableAreaChange={setRentableArea}
+                hasRenovation={hasRenovation}
+                onHasRenovationChange={setHasRenovation}
+                rentOverride={rentOverride}
+                onRentOverrideChange={setRentOverride}
+              />
 
-            <Section>
+              <ScoringProfileEditor selectedProfileId={profileId} onSelectProfileId={setProfileId} />
+
               <PointsList
                 points={points}
                 onLabelChange={changeLabel}
                 onRemovePoint={removePoint}
                 emptyHint="Кликните на карту, чтобы добавить первую точку"
               />
-            </Section>
 
-            {error && (
-              <div className="border border-rose-200 bg-rose-50 px-3 py-2.5 text-[13px] text-rose-700">{error}</div>
-            )}
+              {error && (
+                <div className="rounded-xl border border-danger/30 bg-danger-bg px-3 py-2.5 text-[13px] text-danger">
+                  {error}
+                </div>
+              )}
 
-            <button
-              onClick={handleCompare}
-              disabled={points.length === 0 || submitting}
-              className="cursor-pointer bg-slate-900 px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
-            >
-              {submitting
-                ? "Запускаем сравнение…"
-                : points.length === 0
-                  ? "Отметьте точки на карте"
-                  : `Сравнить ${points.length} точек`}
-            </button>
+              <button
+                onClick={handleCompare}
+                disabled={points.length === 0 || submitting}
+                className="cursor-pointer rounded-lg bg-accent px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-secondary"
+              >
+                {submitting
+                  ? "Запускаем сравнение…"
+                  : points.length === 0
+                    ? "Отметьте точки на карте"
+                    : `Сравнить ${points.length} точек`}
+              </button>
+            </div>
+
+            <div className="min-h-[300px]">
+              <ComparisonMapView points={points} radiusM={radiusM} onMapClick={addPoint} onRemovePoint={removePoint} />
+            </div>
           </div>
-
-          <div className="min-h-[300px] bg-white p-5">
-            <ComparisonMapView points={points} radiusM={radiusM} onMapClick={addPoint} onRemovePoint={removePoint} />
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

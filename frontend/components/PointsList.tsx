@@ -1,7 +1,8 @@
 "use client";
 
+import { X } from "lucide-react";
 import type { CandidatePoint } from "./ComparisonMapView";
-import { fieldLabelTextClass, inputClass } from "./ControlPanel";
+import { cardClass, fieldLabelTextClass, inputClass } from "./ControlPanel";
 
 interface Props {
   points: CandidatePoint[];
@@ -15,16 +16,16 @@ interface Props {
  * лейблом — подтянутый адрес (обратный геокодинг), см. lib/geo.ts. */
 export function PointsList({ points, onLabelChange, onRemovePoint, emptyHint }: Props) {
   return (
-    <div>
+    <div className={cardClass}>
       <span className={fieldLabelTextClass}>Точки ({points.length})</span>
       {points.length === 0 ? (
-        <p className="mt-1.5 text-[12px] leading-snug text-slate-400">{emptyHint}</p>
+        <p className="mt-1.5 text-[12px] leading-snug text-text-secondary">{emptyHint}</p>
       ) : (
         <ul className="mt-2 flex flex-col gap-2">
           {points.map((p, i) => (
             <li key={p.id} className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center bg-slate-900 text-[11px] font-semibold text-white">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-white">
                   {i + 1}
                 </span>
                 <input
@@ -36,13 +37,13 @@ export function PointsList({ points, onLabelChange, onRemovePoint, emptyHint }: 
                 <button
                   type="button"
                   onClick={() => onRemovePoint(i)}
-                  className="shrink-0 cursor-pointer px-1.5 text-[13px] text-slate-400 hover:text-rose-600"
+                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-secondary hover:bg-danger-bg hover:text-danger"
                   title="Убрать точку"
                 >
-                  ✕
+                  <X size={14} />
                 </button>
               </div>
-              <p className="truncate pl-7 text-[11px] leading-snug text-slate-400">
+              <p className="truncate pl-8 text-[11px] leading-snug text-text-secondary">
                 {p.address === undefined ? "Определяем адрес…" : p.address === null ? "Адрес не найден" : p.address}
               </p>
             </li>

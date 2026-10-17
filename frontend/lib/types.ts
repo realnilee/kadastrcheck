@@ -15,7 +15,10 @@ export interface AnalyzeRequest {
 }
 
 export type PointCategory = "competitor" | "infra" | "transport" | "office" | "cadastre";
-export type PointSource = "2gis" | "osm" | "nspd";
+// "2gis"/"yandex" больше не производятся новым бэкендом (см. PROJECT_CONTEXT.md —
+// убраны как платные для автоматизированных запросов), но остаются валидными для
+// старых закэшированных ответов/сохранённых сравнений.
+export type PointSource = "2gis" | "yandex" | "overture" | "osm" | "nspd";
 
 export interface MapPointDto {
   lat: number;
@@ -57,8 +60,8 @@ export interface Metrics {
 }
 
 export interface DataQuality {
-  competitors_source: "2gis" | "osm_fallback";
-  infra_source: "2gis" | "osm_fallback";
+  competitors_source: "2gis" | "yandex" | "overture" | "osm_fallback";
+  infra_source: "2gis" | "yandex" | "overture" | "osm_fallback";
   cadastre_available: boolean;
   warnings: string[];
 }
@@ -67,6 +70,10 @@ export interface GeocodeResult {
   display_name: string;
   lat: string;
   lon: string;
+}
+
+export interface GeocodeAreaResult extends GeocodeResult {
+  geojson?: { type: string; coordinates: unknown } | null;
 }
 
 export interface LatLng {
@@ -86,6 +93,16 @@ export interface CandidatePoint {
 export type AreaBoundary =
   | { type: "polygon"; rings: LatLng[][] }
   | { type: "circle"; center: LatLng; radiusM: number };
+
+export interface CandidatePointsResponse {
+  points: LatLng[];
+  /** "osm_buildings" — точки снятые с реальных зданий OSM. Другие значения значат, что
+   * зданий не нашлось (область неполна в OSM или слишком большая) — note объясняет почему,
+   * и в этом случае используется клиентская равномерная сетка (generateGridPoints). */
+  source: "osm_buildings" | "area_too_large" | "no_buildings_found";
+  building_count: number;
+  note: string | null;
+}
 
 export interface AnalyzeResponse {
   metrics: Metrics;
@@ -140,6 +157,10 @@ export interface ComparisonCreateRequest {
   rent_override_per_m2?: number | null;
   profile_id?: number | null;
   points: ComparisonPointIn[];
+  /** Двухэтапный отбор (автоподбор по району): быстрый анализ всех points, затем
+   * подробный — только у стольких лучших по баллу. Не задано — все points сразу
+   * получают полный анализ (обычное "Сравнение"). */
+  screening_top_n?: number | null;
 }
 
 export type ComparisonPointState = "queued" | "running" | "done" | "error";
@@ -154,20 +175,25 @@ export interface ComparisonPointStatus {
   error_message: string | null;
   overall_score: number | null;
   violations: string[];
+  is_finalist: boolean;
 }
+
+export type ComparisonState = "queued" | "running" | "detailing" | "done" | "error" | "cancelled";
 
 export interface ComparisonStatus {
   id: number;
-  status: "queued" | "running" | "done";
+  status: ComparisonState;
   profile_id: number | null;
   radius_m: number;
+  screening_top_n: number | null;
   points: ComparisonPointStatus[];
   summary: string | null;
+  error_message: string | null;
 }
 
 export interface ComparisonSummary {
   id: number;
-  status: "queued" | "running" | "done";
+  status: ComparisonState;
   business_type: string;
   custom_business_label: string | null;
   created_at: number;

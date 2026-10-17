@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as LeafletMap, Circle, CircleMarker } from "leaflet";
+import { escapeHtml } from "@/lib/escapeHtml";
 import { TILE_LAYER_ATTRIBUTION, TILE_LAYER_MAX_ZOOM, TILE_LAYER_URL } from "@/lib/mapTiles";
 import { ALL_CATEGORIES, CATEGORY_COLOR, LEGEND_ITEMS } from "@/lib/pointCategories";
 import type { MapPointDto, PointCategory } from "@/lib/types";
@@ -134,15 +135,17 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
         fillColor: CATEGORY_COLOR[p.category],
         fillOpacity: 0.95,
       })
-        .bindTooltip(`${p.name}${ratingSuffix}`)
+        // p.name приходит из OSM/2ГИС (данные третьей стороны) — Leaflet рендерит
+        // содержимое tooltip как сырой HTML, поэтому экранируем (см. lib/escapeHtml.ts).
+        .bindTooltip(`${escapeHtml(p.name)}${escapeHtml(ratingSuffix)}`)
         .addTo(map);
     });
   }, [filteredPoints]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden border border-slate-200">
+    <div className="relative h-full w-full overflow-hidden rounded-xl border border-border shadow-sm">
       <div ref={containerRef} className="h-full w-full" />
-      <div className="absolute bottom-3 left-3 z-[1000] border border-slate-200 bg-white p-1.5 text-[12px]">
+      <div className="absolute right-3 top-3 z-[1000] rounded-xl border border-border bg-surface p-1.5 text-[12px] shadow-lg">
         {LEGEND_ITEMS.map(([category, label]) => {
           const active = visibleCategories.has(category);
           return (
@@ -150,14 +153,14 @@ export function MapView({ point, radiusM, points, onMapClick, flyToToken }: Prop
               key={category}
               type="button"
               onClick={() => toggleCategory(category)}
-              className="flex w-full cursor-pointer items-center gap-2 px-1.5 py-1 text-left transition-colors hover:bg-slate-50"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-muted"
               title={active ? "Скрыть на карте" : "Показать на карте"}
             >
               <span
-                className="inline-block h-2 w-2 shrink-0"
-                style={{ backgroundColor: active ? CATEGORY_COLOR[category] : "#cbd5e1" }}
+                className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: active ? CATEGORY_COLOR[category] : "#94a3b8" }}
               />
-              <span className={active ? "text-slate-700" : "text-slate-400 line-through"}>{label}</span>
+              <span className={active ? "text-text-primary" : "text-text-secondary line-through"}>{label}</span>
             </button>
           );
         })}

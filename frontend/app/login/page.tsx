@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { login } from "@/lib/api";
-import { fieldLabelClass, inputClass } from "@/components/ControlPanel";
+import { cardClass, fieldLabelClass, inputClass } from "@/components/ControlPanel";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,13 +27,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center bg-white">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm px-6">
+    <div className="flex h-screen items-center justify-center bg-background">
+      <form onSubmit={handleSubmit} className={`${cardClass} w-full max-w-sm`}>
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-[13px] font-semibold text-white">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-sm font-semibold text-white">
             Л
           </div>
-          <h1 className="text-[15px] font-semibold leading-none tracking-tight text-slate-900">Вход</h1>
+          <h1 className="text-[15px] font-semibold leading-none tracking-tight text-text-primary">Вход</h1>
         </div>
 
         <div className="flex flex-col gap-4">
@@ -60,13 +60,15 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <div className="border border-rose-200 bg-rose-50 px-3 py-2.5 text-[13px] text-rose-700">{error}</div>
+            <div className="rounded-lg border border-danger/30 bg-danger-bg px-3 py-2.5 text-[13px] text-danger">
+              {error}
+            </div>
           )}
 
           <button
             type="submit"
             disabled={loading}
-            className="cursor-pointer bg-slate-900 px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+            className="cursor-pointer rounded-lg bg-accent px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-secondary"
           >
             {loading ? "Входим…" : "Войти"}
           </button>

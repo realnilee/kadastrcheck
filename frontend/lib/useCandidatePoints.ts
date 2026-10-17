@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { reverseGeocode, reverseGeocodeSequential } from "./geo";
 import type { CandidatePoint } from "./types";
 
@@ -13,6 +13,17 @@ function makePointId(): string {
  * новая точка сразу получает адрес через обратный геокодинг (см. lib/geo.ts). */
 export function useCandidatePoints() {
   const [points, setPoints] = useState<CandidatePoint[]>([]);
+  // Если пользователь перегенерирует точки до того, как предыдущая пакетная geocode-
+  // последовательность (до ~40 точек × 1.1с) закончилась, или уходит со страницы —
+  // останавливаем старую, а не даём двум последовательностям идти параллельно (риск
+  // превысить лимит частоты запросов общего для всех пользователей Nominatim).
+  const geocodeGenerationRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      geocodeGenerationRef.current += 1;
+    };
+  }, []);
 
   function updateAddress(id: string, address: string | null) {
     setPoints((prev) => prev.map((p) => (p.id === id ? { ...p, address } : p)));
@@ -29,6 +40,7 @@ export function useCandidatePoints() {
   /** Заменяет весь список сгенерированными точками (без адреса — lat/lng), запускает
    * последовательный (не параллельный — см. geo.ts) обратный геокодинг для всех сразу. */
   function setGeneratedPoints(generated: { lat: number; lng: number }[]) {
+    const myGeneration = ++geocodeGenerationRef.current;
     const withIds: CandidatePoint[] = generated.map((p, i) => ({
       id: makePointId(),
       lat: p.lat,
@@ -36,7 +48,7 @@ export function useCandidatePoints() {
       label: `Точка ${i + 1}`,
     }));
     setPoints(withIds);
-    reverseGeocodeSequential(withIds, updateAddress);
+    reverseGeocodeSequential(withIds, updateAddress, () => geocodeGenerationRef.current === myGeneration);
   }
 
   function removePoint(index: number) {

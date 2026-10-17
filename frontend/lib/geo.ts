@@ -1,3 +1,4 @@
+import { geocodeArea, geocodeReverse } from "./api";
 import type { AreaBoundary, LatLng } from "./types";
 
 const METERS_PER_DEGREE_LAT = 111320;
@@ -129,30 +130,17 @@ export interface AreaSearchResult {
   isFallbackCircle: boolean;
 }
 
-/** Границы района/города через Nominatim (тот же бесплатный сервис, что уже
- * используется в AddressSearch.tsx для обычного геокодинга). Если у найденного
- * места нет полигона — честный fallback на круг, см. FALLBACK_AREA_RADIUS_M. */
+/** Границы района/города через Nominatim, проксируется через бэкенд (lib/api.ts
+ * geocodeArea) — см. комментарий там про общий на всех пользователей лимит запросов.
+ * Если у найденного места нет полигона — честный fallback на круг, см.
+ * FALLBACK_AREA_RADIUS_M. */
 export async function searchAreaBoundary(query: string): Promise<AreaSearchResult> {
-  const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.searchParams.set("q", query);
-  url.searchParams.set("format", "jsonv2");
-  url.searchParams.set("polygon_geojson", "1");
-  url.searchParams.set("limit", "1");
-  url.searchParams.set("accept-language", "ru");
-
-  const res = await fetch(url.toString());
-  if (!res.ok) {
-    throw new Error(`Не удалось найти район: ${res.status}`);
-  }
-  const data = await res.json();
-  if (!Array.isArray(data) || data.length === 0) {
-    throw new Error("Ничего не найдено по этому запросу");
-  }
-  const result = data[0];
+  const result = await geocodeArea(query);
   const geojson = result.geojson;
 
   if (geojson && (geojson.type === "Polygon" || geojson.type === "MultiPolygon")) {
-    const polygons: number[][][][] = geojson.type === "Polygon" ? [geojson.coordinates] : geojson.coordinates;
+    const polygons: number[][][][] =
+      geojson.type === "Polygon" ? [geojson.coordinates as number[][][]] : (geojson.coordinates as number[][][][]);
     const rings: LatLng[][] = [];
     for (const polygon of polygons) {
       for (const ring of polygon) {
@@ -173,19 +161,10 @@ export async function searchAreaBoundary(query: string): Promise<AreaSearchResul
   };
 }
 
-/** Обратный геокодинг — адрес по координатам, тот же Nominatim, что и везде в проекте. */
+/** Обратный геокодинг — адрес по координатам, проксируется через бэкенд (lib/api.ts
+ * geocodeReverse), как и остальной геокодинг в этом файле. */
 export async function reverseGeocode(point: LatLng): Promise<string> {
-  const url = new URL("https://nominatim.openstreetmap.org/reverse");
-  url.searchParams.set("lat", String(point.lat));
-  url.searchParams.set("lon", String(point.lng));
-  url.searchParams.set("format", "jsonv2");
-  url.searchParams.set("accept-language", "ru");
-
-  const res = await fetch(url.toString());
-  if (!res.ok) {
-    throw new Error(`Не удалось определить адрес: ${res.status}`);
-  }
-  const data = await res.json();
+  const data = await geocodeReverse(point.lat, point.lng);
   return data.display_name ?? "";
 }
 
@@ -196,12 +175,20 @@ const REVERSE_GEOCODE_DELAY_MS = 1100;
 
 /** Обратный геокодинг нескольких точек ПОСЛЕДОВАТЕЛЬНО с паузой между запросами —
  * onResolved вызывается по мере готовности каждой точки, а не всех разом в конце,
- * чтобы UI мог показывать адреса постепенно. */
+ * чтобы UI мог показывать адреса постепенно.
+ *
+ * shouldContinue проверяется перед каждым запросом — без него повторный вызов (юзер
+ * перегенерировал точки до того, как старая партия из ~40 точек успела пройти все
+ * ~44 секунды) запускал вторую параллельную последовательность, и обе вместе могли
+ * превысить лимит частоты запросов Nominatim (это общий публичный сервис — блокировка
+ * по IP задела бы всех пользователей приложения, не только того, кто это запустил). */
 export async function reverseGeocodeSequential(
   points: { id: string; lat: number; lng: number }[],
-  onResolved: (id: string, address: string | null) => void
+  onResolved: (id: string, address: string | null) => void,
+  shouldContinue: () => boolean = () => true
 ): Promise<void> {
   for (let i = 0; i < points.length; i++) {
+    if (!shouldContinue()) return;
     const p = points[i];
     try {
       const address = await reverseGeocode({ lat: p.lat, lng: p.lng });

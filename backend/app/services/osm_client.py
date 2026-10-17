@@ -9,6 +9,16 @@ import httpx
 
 from . import geo_utils
 
+# Типы зданий, которые физически не могут быть точкой продаж/офиса — исключаем их из
+# подбора кандидатов по реальным зданиям (fetch_buildings_in_bbox), иначе автоподбор
+# мог бы всерьёз предложить открыть кофейню в трансформаторной будке или гараже.
+EXCLUDED_BUILDING_VALUES = {
+    "garage", "garages", "shed", "roof", "greenhouse", "hut", "ruins",
+    "construction", "service", "silo", "static_caravan", "houseboat",
+    "bunker", "digester", "carport", "cabin", "barn", "farm_auxiliary",
+    "transformer_tower", "water_tower", "ventilation_shaft", "substation",
+}
+
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 # Overpass отклоняет запросы без внятного User-Agent (политика использования требует
 # идентификации клиента) — без заголовка сервер возвращает 406.
@@ -34,7 +44,10 @@ async def _run(query: str) -> dict:
                     resp = await client.post(OVERPASS_URL, data={"data": query}, headers=_HEADERS)
             if resp.status_code == 200:
                 return resp.json()
-            if resp.status_code in (429, 504):
+            if resp.status_code in (429, 502, 503, 504):
+                # 502/503 от overpass-api.de на практике означают то же самое, что 429/504
+                # ("All query workers are busy, retry with exponential backoff" — буквальный
+                # текст ответа сервера), а не постоянную ошибку запроса.
                 last_error = OsmError(f"Overpass перегружен (статус {resp.status_code}), повтор...")
                 if attempt < _MAX_ATTEMPTS - 1:
                     await asyncio.sleep(min(3 * (attempt + 1), 15))
@@ -147,6 +160,42 @@ async def fetch_area_data(lat: float, lng: float, radius_m: int) -> dict:
         "transit": transit,
         "road_length_m": road_length_m,
     }
+
+
+async def fetch_buildings_in_bbox(min_lat: float, min_lng: float, max_lat: float, max_lng: float) -> list[dict]:
+    """Реальные здания (контуры, не хозпостройки/гаражи/руины — см. EXCLUDED_BUILDING_VALUES)
+    внутри прямоугольной области. Используется для подбора кандидатов автоподбора по зоне
+    (services/candidate_points.py) — вместо слепой равномерной сетки, которая может ставить
+    точки в парках, дворах, воде или на пустырях. Возвращаемая "lat"/"lng" — среднее вершин
+    контура здания (не истинный геометрический центроид с учётом площади), для типичного
+    городского здания расхождение несущественно для выбора точки на карте."""
+    query = f"""
+    [out:json][timeout:40];
+    way["building"]({min_lat},{min_lng},{max_lat},{max_lng});
+    out geom;
+    """
+    data = await _run(query)
+    buildings: list[dict] = []
+    for el in data.get("elements", []):
+        tags = el.get("tags", {})
+        if tags.get("building", "yes") in EXCLUDED_BUILDING_VALUES:
+            continue
+        geom = el.get("geometry")
+        if not geom or len(geom) < 3:
+            continue
+        coords = [(pt["lat"], pt["lon"]) for pt in geom]
+        centroid_lat = sum(c[0] for c in coords) / len(coords)
+        centroid_lng = sum(c[1] for c in coords) / len(coords)
+        area = geo_utils.polygon_area_m2(coords, centroid_lat, centroid_lng)
+        buildings.append(
+            {
+                "lat": centroid_lat,
+                "lng": centroid_lng,
+                "footprint_area_m2": area,
+                "has_address": bool(tags.get("addr:housenumber")),
+            }
+        )
+    return buildings
 
 
 async def fetch_poi_by_tags(lat: float, lng: float, radius_m: int, tags: list[tuple[str, str]]) -> list[dict]:

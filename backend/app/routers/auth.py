@@ -28,7 +28,7 @@ async def login(req: LoginRequest, response: Response):
         value=token,
         httponly=True,
         samesite="lax",
-        secure=config.FRONTEND_ORIGIN.startswith("https://"),
+        secure=config.SECURE_COOKIES,
         max_age=config.JWT_EXPIRE_HOURS * 3600,
     )
     return UserOut(email=user["email"], display_name=user["display_name"])

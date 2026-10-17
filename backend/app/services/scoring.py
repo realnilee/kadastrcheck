@@ -58,26 +58,42 @@ def compute_scores(
     }
 
 
-def evaluate_against_profile(metrics: "schemas.Metrics", profile: dict) -> tuple[float, list[str]]:
-    """Взвешенный общий балл + список нарушенных жёстких ограничений профиля скоринга
-    (profile — строка из db.scoring_profiles). Точка, нарушившая ограничение, НЕ
-    исключается из результата — вызывающий код должен показать её с явной пометкой,
-    а не скрыть (может быть хорошим вариантом, который просто не укладывается в бюджет)."""
+def evaluate_against_profile(metrics: "schemas.Metrics", profile: dict) -> "schemas.ScoreEvaluation":
+    """Взвешенный общий балл + разбивка вклада каждого критерия + список нарушенных
+    жёстких ограничений профиля скоринга (profile — строка из db.scoring_profiles).
+    Точка, нарушившая ограничение, НЕ исключается из результата — вызывающий код
+    должен показать её с явной пометкой, а не скрыть (может быть хорошим вариантом,
+    который просто не укладывается в бюджет).
+
+    Аудит (2026-10): раньше все веса = 0 давали overall_score = 0 всем точкам подряд
+    (через фоллбэк total_weight=1.0, при нулевом числителе) — неотличимо от "все точки
+    одинаково плохие", хотя на деле это просто некорректно настроенный профиль. Теперь
+    такой случай явно трактуется как "веса не заданы" → считаем как равные веса.
+    Также раньше ограничение по расстоянию до транспорта при отсутствии метрики
+    (nearest_transit_distance_m is None — транспорта не нашлось в радиусе) молча
+    считалось пройденным — теперь это явно помечается в data_gaps, а не тихо прощается."""
     weights = {
         "footfall": profile["weight_footfall"],
         "competition": profile["weight_competition"],
         "accessibility": profile["weight_accessibility"],
         "affordability": profile["weight_affordability"],
     }
-    total_weight = sum(weights.values()) or 1.0
-    overall_score = (
-        metrics.footfall_score * weights["footfall"]
-        + metrics.competition_score * weights["competition"]
-        + metrics.accessibility_score * weights["accessibility"]
-        + metrics.affordability_score * weights["affordability"]
-    ) / total_weight
+    total_weight = sum(weights.values())
+    if total_weight <= 0:
+        weights = {k: 1.0 for k in weights}
+        total_weight = 4.0
+
+    contributions = {
+        "footfall": round(metrics.footfall_score * weights["footfall"] / total_weight, 1),
+        "competition": round(metrics.competition_score * weights["competition"] / total_weight, 1),
+        "accessibility": round(metrics.accessibility_score * weights["accessibility"] / total_weight, 1),
+        "affordability": round(metrics.affordability_score * weights["affordability"] / total_weight, 1),
+    }
+    overall_score = round(sum(contributions.values()), 1)
 
     violations: list[str] = []
+    data_gaps: list[str] = []
+
     if profile.get("max_rent_per_m2") is not None and metrics.rent_per_m2_month > profile["max_rent_per_m2"]:
         violations.append(
             f"Аренда {metrics.rent_per_m2_month:.0f} ₽/м² выше лимита {profile['max_rent_per_m2']:.0f} ₽/м²"
@@ -101,14 +117,21 @@ def evaluate_against_profile(metrics: "schemas.Metrics", profile: dict) -> tuple
             f"Расходы на запуск {metrics.estimated_startup_cost:.0f} ₽ выше лимита "
             f"{profile['max_estimated_startup_cost']:.0f} ₽"
         )
-    if (
-        profile.get("max_nearest_transit_distance_m") is not None
-        and metrics.nearest_transit_distance_m is not None
-        and metrics.nearest_transit_distance_m > profile["max_nearest_transit_distance_m"]
-    ):
-        violations.append(
-            f"До транспорта {metrics.nearest_transit_distance_m:.0f} м — дальше лимита "
-            f"{profile['max_nearest_transit_distance_m']:.0f} м"
-        )
+    if profile.get("max_nearest_transit_distance_m") is not None:
+        if metrics.nearest_transit_distance_m is None:
+            data_gaps.append(
+                "Ограничение по расстоянию до транспорта не проверено — в радиусе анализа "
+                "не нашлось ни одной остановки/станции, расстояние неизвестно."
+            )
+        elif metrics.nearest_transit_distance_m > profile["max_nearest_transit_distance_m"]:
+            violations.append(
+                f"До транспорта {metrics.nearest_transit_distance_m:.0f} м — дальше лимита "
+                f"{profile['max_nearest_transit_distance_m']:.0f} м"
+            )
 
-    return round(overall_score, 1), violations
+    return schemas.ScoreEvaluation(
+        overall_score=overall_score,
+        contributions=contributions,
+        violations=violations,
+        data_gaps=data_gaps,
+    )

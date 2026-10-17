@@ -37,15 +37,18 @@ export function AnalysisProgress() {
   }, []);
 
   return (
-    <div className="border border-slate-200 p-3">
+    <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <span className="text-[13px] text-slate-700">{label}</span>
-        <span className="shrink-0 tabular-nums text-[12px] text-slate-400">{percent}%</span>
+        <span className="text-[13px] text-text-primary">{label}</span>
+        <span className="shrink-0 tabular-nums text-[12px] text-text-secondary">{percent}%</span>
       </div>
-      <div className="h-[3px] w-full overflow-hidden bg-slate-100">
-        <div className="h-full bg-blue-600 transition-all duration-500 ease-out" style={{ width: `${percent}%` }} />
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+        <div
+          className="h-full rounded-full bg-accent transition-all duration-500 ease-out"
+          style={{ width: `${percent}%` }}
+        />
       </div>
-      <p className="mt-2 text-[11px] leading-snug text-slate-400">
+      <p className="mt-2 text-[11px] leading-snug text-text-secondary">
         Публичные источники (OSM/НСПД) иногда отвечают медленно — это нормально, подождите.
       </p>
     </div>

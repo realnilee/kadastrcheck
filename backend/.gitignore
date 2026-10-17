@@ -4,3 +4,4 @@ __pycache__/
 cache.db
 .env
 *.log
+.pytest_cache/

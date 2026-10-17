@@ -15,15 +15,12 @@
 
 import json
 
-import httpx
-
 from .. import config
+from . import nominatim_client
 from .geo_utils import haversine_distance_m
 
 with open(config.RENT_REFERENCE_PATH, encoding="utf-8") as f:
     _REFERENCE = json.load(f)
-
-NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
 
 # Города дальше этого расстояния от ближайшего зарегистрированного центра считаются
 # вне зоны его влияния — используется plain other_city_default, а не экстраполяция
@@ -70,26 +67,24 @@ _CITY_LOOKUP = {_normalize(name): (name, profile) for name, profile in _REFERENC
 
 
 async def _reverse_geocode_district(lat: float, lng: float) -> tuple[str | None, str | None]:
-    """Возвращает (район/город из адреса, город) через Nominatim (OSM), либо (None, None)."""
-    params = {"lat": lat, "lon": lng, "format": "jsonv2", "zoom": 14, "addressdetails": 1}
-    headers = {"User-Agent": "location-analyzer-mvp/1.0"}
+    """Возвращает (район/город из адреса, город) через Nominatim, проксируется через
+    общий клиент (nominatim_client) — та же общая на все запросы очередь, что и у
+    геокодинга в routers/geocoding.py, иначе автоподбор по району (до 40 точек
+    последовательно, каждая со своим вызовом estimate_rent) легко превысил бы лимит
+    Nominatim в 1 запрос/сек сам по себе, без какого-либо участия фронтенда."""
     try:
-        async with httpx.AsyncClient(timeout=8) as client:
-            resp = await client.get(NOMINATIM_URL, params=params, headers=headers)
-        if resp.status_code != 200:
-            return None, None
-        data = resp.json()
-        address = data.get("address", {})
-        district = (
-            address.get("suburb")
-            or address.get("city_district")
-            or address.get("borough")
-            or address.get("neighbourhood")
-        )
-        city = address.get("city") or address.get("town")
-        return district, city
-    except httpx.HTTPError:
+        data = await nominatim_client.reverse(lat, lng, zoom=14, addressdetails=True)
+    except nominatim_client.NominatimError:
         return None, None
+    address = data.get("address", {})
+    district = (
+        address.get("suburb")
+        or address.get("city_district")
+        or address.get("borough")
+        or address.get("neighbourhood")
+    )
+    city = address.get("city") or address.get("town")
+    return district, city
 
 
 def _find_nearest_city(lat: float, lng: float) -> tuple[str, dict, float] | None:

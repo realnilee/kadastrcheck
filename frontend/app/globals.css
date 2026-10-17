@@ -2,42 +2,111 @@
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
+  --background: #f8fafc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #dbeafe;
+  --success: #16a34a;
+  --success-bg: #dcfce7;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
+  /* Сайдбар тёмный в обеих темах (так на референсе) — отдельный набор токенов,
+     не завязанный на --surface/--background. */
+  --sidebar-bg: #0f172a;
+  --sidebar-surface: #1e293b;
+  --sidebar-border: #334155;
+  --sidebar-text: #94a3b8;
+  --sidebar-text-active: #ffffff;
+}
+
+/* Явный переключатель темы (data-theme на <html>), НЕ системная настройка — чтобы
+   тема не менялась сама по себе в зависимости от ОС пользователя, только по клику
+   в интерфейсе (см. lib/useTheme.ts) или сохранённому выбору в localStorage. */
+:root[data-theme="dark"] {
+  --background: #0b1220;
+  --surface: #121a2b;
+  --surface-muted: #1a2438;
+  --border: #243150;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: #1e3a5f;
+  --success: #22c55e;
+  --success-bg: #14321f;
+  --danger: #f87171;
+  --danger-bg: #3f1d1d;
+  --warning: #fbbf24;
+  --warning-bg: #3f2d0d;
+  --sidebar-bg: #060b16;
+  --sidebar-surface: #0f172a;
+  --sidebar-border: #1e293b;
+  --sidebar-text: #64748b;
+  --sidebar-text-active: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-surface: var(--sidebar-surface);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-text: var(--sidebar-text);
+  --color-sidebar-text-active: var(--sidebar-text-active);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-/* Приложение спроектировано только под светлую тему — не переключаемся на тёмную
-   автоматически по системной настройке (это и было причиной "прозрачного" текста
-   в полях ввода на светлом фоне, когда ОС в тёмном режиме). */
-
 body {
   background: var(--background);
-  color: var(--foreground);
+  color: var(--text-primary);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 /* Единообразный, сдержанный фокус-ring на всех интерактивных элементах — вместо
    браузерного дефолта разной толщины/цвета в Chrome/Firefox/Safari. */
 :focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-/* Leaflet рисует свои тултипы с собственными стилями — подгоняем под остальной UI,
-   не полагаясь на их дефолтный скруглённый "облачный" вид. */
+/* Leaflet рисует свои тултипы с собственными стилями — подгоняем под остальной UI. */
 .leaflet-tooltip {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-size: 12px;
-  border-radius: 4px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+/* Лёгкое затемнение подложки карты в тёмной теме — не инверсия (была бы нечитаемой
+   для подписей), просто приглушаем яркость/контраст обычных OSM-тайлов, не меняя
+   провайдер (см. lib/mapTiles.ts — платный CartoDB уже один раз подводил). */
+:root[data-theme="dark"] .leaflet-tile-pane {
+  filter: brightness(0.6) invert(1) contrast(0.85) hue-rotate(180deg) saturate(0.7);
 }

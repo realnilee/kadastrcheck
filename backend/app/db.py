@@ -48,7 +48,9 @@ CREATE TABLE IF NOT EXISTS comparisons (
     rent_override_per_m2 REAL,
     status TEXT NOT NULL,
     created_at REAL NOT NULL,
-    summary TEXT
+    summary TEXT,
+    screening_top_n INTEGER,
+    error_message TEXT
 );
 
 CREATE TABLE IF NOT EXISTS comparison_points (
@@ -60,14 +62,22 @@ CREATE TABLE IF NOT EXISTS comparison_points (
     status TEXT NOT NULL,
     result_json TEXT,
     error_message TEXT,
-    completed_at REAL
+    completed_at REAL,
+    is_finalist INTEGER NOT NULL DEFAULT 0
 );
 """
 
 
+# timeout=10 — сколько sqlite3 ждёт освобождения блокировки перед тем, как бросить
+# "database is locked", вместо дефолтных 5с. С WAL-режимом (включается в init_db)
+# читатели (например, поллинг статуса сравнения) не блокируются писателем вообще,
+# это просто дополнительный запас на случай конкурентных записей.
+_CONNECT_TIMEOUT_S = 10
+
+
 @contextmanager
 def _connect():
-    conn = sqlite3.connect(config.DB_PATH)
+    conn = sqlite3.connect(config.DB_PATH, timeout=_CONNECT_TIMEOUT_S)
     try:
         yield conn
     finally:
@@ -78,7 +88,7 @@ def _connect():
 def _connect_rows():
     """Как _connect(), но строки возвращаются в виде sqlite3.Row (dict-подобный доступ) —
     удобнее для таблиц с десятком столбцов, где ручная распаковка тюплов утомительна."""
-    conn = sqlite3.connect(config.DB_PATH)
+    conn = sqlite3.connect(config.DB_PATH, timeout=_CONNECT_TIMEOUT_S)
     conn.row_factory = sqlite3.Row
     try:
         yield conn
@@ -88,6 +98,7 @@ def _connect_rows():
 
 def init_db() -> None:
     with _connect() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(_SCHEMA)
         # Нет формального инструмента миграций (Alembic и т.п.) — для единственного
         # столбца, добавленного после первого релиза таблицы, проще и честнее
@@ -95,6 +106,13 @@ def init_db() -> None:
         existing_columns = {row[1] for row in conn.execute("PRAGMA table_info(comparisons)")}
         if "summary" not in existing_columns:
             conn.execute("ALTER TABLE comparisons ADD COLUMN summary TEXT")
+        if "screening_top_n" not in existing_columns:
+            conn.execute("ALTER TABLE comparisons ADD COLUMN screening_top_n INTEGER")
+        if "error_message" not in existing_columns:
+            conn.execute("ALTER TABLE comparisons ADD COLUMN error_message TEXT")
+        existing_point_columns = {row[1] for row in conn.execute("PRAGMA table_info(comparison_points)")}
+        if "is_finalist" not in existing_point_columns:
+            conn.execute("ALTER TABLE comparison_points ADD COLUMN is_finalist INTEGER NOT NULL DEFAULT 0")
         conn.commit()
 
 
@@ -251,16 +269,19 @@ def create_comparison(
     has_renovation: bool,
     rent_override_per_m2: float | None,
     points: list[dict],
+    screening_top_n: int | None = None,
 ) -> int:
     with _connect() as conn:
         cur = conn.execute(
             """INSERT INTO comparisons (
                 user_id, profile_id, business_type, custom_business_label, radius_m,
-                rentable_area_m2, has_renovation, rent_override_per_m2, status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?)""",
+                rentable_area_m2, has_renovation, rent_override_per_m2, status, created_at,
+                screening_top_n
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)""",
             (
                 user_id, profile_id, business_type, custom_business_label, radius_m,
                 rentable_area_m2, int(has_renovation), rent_override_per_m2, time.time(),
+                screening_top_n,
             ),
         )
         comparison_id = cur.lastrowid
@@ -270,6 +291,23 @@ def create_comparison(
         )
         conn.commit()
         return comparison_id
+
+
+# Статусы, которые считаются "активными" — ограничиваем, сколько их может быть у
+# одного пользователя одновременно (см. routers/comparisons.py), чтобы один аккаунт
+# не мог запустить неограниченное число параллельных фоновых джоб (каждая — до 40
+# последовательных вызовов внешних API и, при LLM_PROVIDER=anthropic, платных LLM-запросов).
+ACTIVE_COMPARISON_STATUSES = ("queued", "running", "detailing")
+
+
+def count_active_comparisons(user_id: int) -> int:
+    with _connect() as conn:
+        placeholders = ",".join("?" * len(ACTIVE_COMPARISON_STATUSES))
+        row = conn.execute(
+            f"SELECT COUNT(*) FROM comparisons WHERE user_id = ? AND status IN ({placeholders})",
+            (user_id, *ACTIVE_COMPARISON_STATUSES),
+        ).fetchone()
+    return row[0]
 
 
 def list_comparisons(user_id: int) -> list[dict]:
@@ -308,6 +346,15 @@ def save_comparison_summary(comparison_id: int, summary: str) -> None:
         conn.commit()
 
 
+def save_comparison_error(comparison_id: int, error_message: str) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE comparisons SET status = 'error', error_message = ? WHERE id = ?",
+            (error_message, comparison_id),
+        )
+        conn.commit()
+
+
 def get_comparison_points(comparison_id: int) -> list[dict]:
     with _connect_rows() as conn:
         rows = conn.execute(
@@ -319,6 +366,12 @@ def get_comparison_points(comparison_id: int) -> list[dict]:
 def update_point_status(point_id: int, status: str) -> None:
     with _connect() as conn:
         conn.execute("UPDATE comparison_points SET status = ? WHERE id = ?", (status, point_id))
+        conn.commit()
+
+
+def mark_point_finalist(point_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE comparison_points SET is_finalist = 1 WHERE id = ?", (point_id,))
         conn.commit()
 
 

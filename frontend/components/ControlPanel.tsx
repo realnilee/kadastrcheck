@@ -23,23 +23,24 @@ interface Props {
   onAddressSelect: (lat: number, lng: number, label: string) => void;
 }
 
-export const fieldLabelTextClass = "text-[11px] font-medium uppercase tracking-wide text-slate-500";
+export const fieldLabelTextClass = "text-[11px] font-medium uppercase tracking-wide text-text-secondary";
 export const fieldLabelClass = `mb-1.5 block ${fieldLabelTextClass}`;
 export const inputClass =
-  "w-full border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-slate-900";
+  "w-full rounded-lg border border-border bg-background px-3 py-2 text-[13px] text-text-primary outline-none transition-colors placeholder:text-text-secondary focus:border-accent";
+export const cardClass = "rounded-xl border border-border bg-surface p-5 shadow-sm";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
       <label className={fieldLabelClass}>{label}</label>
       {children}
-      {hint && <p className="mt-1.5 text-[12px] leading-snug text-slate-400">{hint}</p>}
+      {hint && <p className="mt-1.5 text-[12px] leading-snug text-text-secondary">{hint}</p>}
     </div>
   );
 }
 
 export function Section({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-col gap-4 border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">{children}</div>;
+  return <div className="flex flex-col gap-4">{children}</div>;
 }
 
 export function ControlPanel({
@@ -62,10 +63,10 @@ export function ControlPanel({
   onAddressSelect,
 }: Props) {
   return (
-    <div className="flex flex-col gap-4">
-      <Section>
-        <AddressSearch onSelect={onAddressSelect} />
-      </Section>
+    <div className={`${cardClass} flex flex-col gap-5`}>
+      <h2 className="text-[13px] font-semibold text-text-primary">Параметры анализа</h2>
+
+      <AddressSearch onSelect={onAddressSelect} />
 
       <Section>
         <Field label="Тип бизнеса">
@@ -100,7 +101,7 @@ export function ControlPanel({
         <div>
           <div className="mb-1.5 flex items-baseline justify-between">
             <span className={fieldLabelTextClass}>Радиус анализа</span>
-            <span className="text-[13px] font-semibold text-slate-900">{radiusM} м</span>
+            <span className="text-[13px] font-semibold text-text-primary">{radiusM} м</span>
           </div>
           <input
             type="range"
@@ -109,13 +110,15 @@ export function ControlPanel({
             step={50}
             value={radiusM}
             onChange={(e) => onRadiusChange(Number(e.target.value))}
-            className="w-full accent-blue-600"
+            className="w-full accent-accent"
           />
         </div>
 
         <Field label="Площадь помещения, м² (необязательно)">
           <input
             type="number"
+            min={0}
+            step="any"
             placeholder="по умолчанию — типичная для типа бизнеса"
             className={inputClass}
             value={rentableArea}
@@ -123,12 +126,12 @@ export function ControlPanel({
           />
         </Field>
 
-        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-slate-700">
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-text-primary">
           <input
             type="checkbox"
             checked={hasRenovation}
             onChange={(e) => onHasRenovationChange(e.target.checked)}
-            className="h-4 w-4 cursor-pointer accent-blue-600"
+            className="h-4 w-4 cursor-pointer accent-accent"
           />
           Помещение уже с отделкой
         </label>
@@ -136,6 +139,8 @@ export function ControlPanel({
         <Field label="Своя ставка аренды, ₽/м²/мес (необязательно)">
           <input
             type="number"
+            min={0}
+            step="any"
             placeholder="напр. 2500"
             className={inputClass}
             value={rentOverride}
@@ -147,7 +152,7 @@ export function ControlPanel({
       <button
         onClick={onAnalyze}
         disabled={!hasPoint || loading}
-        className="cursor-pointer bg-slate-900 px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+        className="cursor-pointer rounded-lg bg-accent px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-secondary"
       >
         {loading ? "Анализируем…" : hasPoint ? "Анализировать локацию" : "Кликните на карту или найдите адрес"}
       </button>

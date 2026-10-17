@@ -1,4 +1,8 @@
+import type { LucideIcon } from "lucide-react";
+
 interface Props {
+  icon: LucideIcon;
+  tone?: "accent" | "success" | "warning" | "danger";
   label: string;
   value: string;
   hint?: string;
@@ -6,24 +10,34 @@ interface Props {
   scoreCaption?: string;
 }
 
+const TONE_CLASSES: Record<NonNullable<Props["tone"]>, string> = {
+  accent: "bg-accent-soft text-accent",
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+};
+
 function scoreColor(score: number): string {
-  if (score >= 66) return "bg-emerald-600";
-  if (score >= 33) return "bg-amber-500";
-  return "bg-rose-600";
+  if (score >= 66) return "bg-success";
+  if (score >= 33) return "bg-warning";
+  return "bg-danger";
 }
 
-export function MetricCard({ label, value, hint, score, scoreCaption }: Props) {
+export function MetricCard({ icon: Icon, tone = "accent", label, value, hint, score, scoreCaption }: Props) {
   return (
-    <div className="bg-white p-3">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{value}</div>
-      {hint && <div className="mt-0.5 text-[12px] leading-snug text-slate-500">{hint}</div>}
+    <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+      <div className={`mb-3 flex h-9 w-9 items-center justify-center rounded-lg ${TONE_CLASSES[tone]}`}>
+        <Icon size={18} />
+      </div>
+      <div className="text-lg font-semibold tabular-nums text-text-primary">{value}</div>
+      <div className="mt-0.5 text-[12px] text-text-secondary">{label}</div>
+      {hint && <div className="mt-1 text-[11px] leading-snug text-text-secondary">{hint}</div>}
       {score !== undefined && (
-        <div className="mt-2.5">
-          <div className="h-1 w-full overflow-hidden bg-slate-100">
-            <div className={`h-full ${scoreColor(score)}`} style={{ width: `${Math.max(score, 4)}%` }} />
+        <div className="mt-3">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+            <div className={`h-full rounded-full ${scoreColor(score)}`} style={{ width: `${Math.max(score, 4)}%` }} />
           </div>
-          <div className="mt-1 flex justify-between text-[10px] text-slate-400">
+          <div className="mt-1 flex justify-between text-[10px] text-text-secondary">
             <span>{scoreCaption ?? "оценка фактора, больше = лучше"}</span>
             <span className="tabular-nums">{score}/100</span>
           </div>
