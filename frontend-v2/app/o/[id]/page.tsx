@@ -6,7 +6,7 @@ import { getPublicListing } from "@/lib/api";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const listing = await getPublicListing(id);
-  return { title: listing ? `${listing.headline} · КадастрИО` : "КадастрИО" };
+  return { title: listing ? listing.headline : "Страница объекта" };
 }
 
 export default async function PublicPage({ params }: { params: Promise<{ id: string }> }) {

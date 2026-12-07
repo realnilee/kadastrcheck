@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FormattedInput } from "@/components/FormattedInput";
+import { Modal } from "@/components/Modal";
 import { Select } from "@/components/Select";
 import { addLead } from "@/lib/leads";
 import { T } from "@/lib/texts";
@@ -21,6 +22,7 @@ export function LeadForm({ objectId }: { objectId: string }) {
   /** Ошибки поля показываем после того, как человек его покинул или нажал «Отправить» */
   const [shown, setShown] = useState(NONE);
   const [done, setDone] = useState(false);
+  const [policy, setPolicy] = useState(false);
 
   const problems: Record<Key, string | null> = {
     name: name.trim() ? rules.name.validate(name.trim()) : f.errorName,
@@ -119,7 +121,10 @@ export function LeadForm({ objectId }: { objectId: string }) {
           }}
         />
         <span>
-          {f.consent} <a href="#">{f.policy}</a>
+          {f.consent}{" "}
+          <button type="button" className="linkbtn" onClick={() => setPolicy(true)}>
+            {f.policy}
+          </button>
         </span>
       </label>
       {err("consent") ? <p className="err">{err("consent")}</p> : null}
@@ -129,6 +134,16 @@ export function LeadForm({ objectId }: { objectId: string }) {
       <p className="hint" style={{ textAlign: "center" }}>
         {f.reply}
       </p>
+      {policy ? (
+        <Modal title={T.ux.policy.title} onClose={() => setPolicy(false)}>
+          <p className="mut">{T.ux.policy.text}</p>
+          <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+            <button type="button" className="btn pri" onClick={() => setPolicy(false)}>
+              {T.ux.policy.close}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
     </form>
   );
 }

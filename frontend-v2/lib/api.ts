@@ -38,6 +38,11 @@ export async function getLeads(): Promise<LeadRow[]> {
   return mockLeads;
 }
 
+/** id объектов, для которых подготовлена публичная страница. */
+export async function getPublicPageIds(): Promise<string[]> {
+  return Object.keys(mockListings);
+}
+
 /** Частые вопросы из чата на публичных страницах. */
 export async function getChatQuestions(): Promise<ChatQuestion[]> {
   return mockChatQuestions;

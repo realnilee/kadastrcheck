@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { logQuestion } from "@/lib/chatlog";
 import { T } from "@/lib/texts";
 import type { ChatQuick } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export function ChatWidget({ greeting, quick }: { greeting: string; quick: ChatQ
   }, [msgs, open]);
 
   function ask(question: string, answer: string) {
+    logQuestion(question);
     setMsgs((m) => [...m, { from: "me", text: question }, { from: "bot", text: answer }]);
   }
 

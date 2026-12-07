@@ -3,6 +3,10 @@
  * Пока бэкенда нет, данные приходят из lib/mocks.ts через lib/api.ts.
  */
 
+export type FieldValue = string | boolean;
+/** Значения полей мастера по ключам из lib/wizard-config.ts */
+export type Values = Record<string, FieldValue>;
+
 export type PropertyType = "private" | "commercial" | "investment";
 export type ObjectStatus = "published" | "review" | "draft";
 export type ReadinessLevel = "good" | "gaps" | "bad";
@@ -22,6 +26,8 @@ export interface PropertyObject {
   status: ObjectStatus;
   /** Число заявок; null, если объект не опубликован */
   leads: number | null;
+  /** Значения полей мастера: нужны, чтобы править объект и строить отчёт и страницу */
+  values?: Values;
 }
 
 export interface LeadSource {

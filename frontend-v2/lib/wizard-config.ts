@@ -3,13 +3,12 @@
  * Стартовый набор взят из макета v2. Позже поля поставляет бэкенд (конфиги типов у Коли),
  * экраны при этом не меняются: они строятся из этих описаний.
  */
-import type { PropertyType } from "./types";
+import type { FieldValue, PropertyType, Values } from "./types";
 import { rules, type Rule } from "./validators";
 
 export type StepKey = "type" | "basic" | "legal" | "docs" | "check";
 export type FieldStep = "basic" | "legal" | "docs";
-export type FieldValue = string | boolean;
-export type Values = Record<string, FieldValue>;
+export type { FieldValue, Values };
 
 export const STEPS: { key: StepKey; icon: string }[] = [
   { key: "type", icon: "▣" },
@@ -107,12 +106,16 @@ export function readinessScore(type: PropertyType, values: Values): number {
 }
 
 /** Самые «дорогие» незаполненные поля: подсказки с прибавкой к баллу. */
-export function missingTips(type: PropertyType, values: Values, limit = 4): { text: string; points: number }[] {
+export function missingTips(
+  type: PropertyType,
+  values: Values,
+  limit = 4,
+): { text: string; points: number; label: string }[] {
   const list = scored(type);
   const total = list.reduce((s, f) => s + f.weight, 0);
   return list
     .filter((f) => !isFilled(f, values[f.key]))
     .sort((a, b) => b.weight - a.weight)
     .slice(0, limit)
-    .map((f) => ({ text: f.tip ?? f.label, points: Math.round((100 * f.weight) / total) }));
+    .map((f) => ({ text: f.tip ?? f.label, points: Math.round((100 * f.weight) / total), label: f.label }));
 }

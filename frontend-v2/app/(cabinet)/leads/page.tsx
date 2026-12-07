@@ -1,12 +1,15 @@
+import type { Metadata } from "next";
 import { LeadsScreen } from "@/components/LeadsScreen";
-import { getChatQuestions, getDashboard, getLeads, getObjects } from "@/lib/api";
+import { TopTools } from "@/components/TopTools";
+import { getChatQuestions, getDashboard, getObjects } from "@/lib/api";
 import { T } from "@/lib/texts";
 
 const t = T.leads;
 
+export const metadata: Metadata = { title: "Заявки" };
+
 export default async function LeadsPage() {
-  const [leads, objects, questions, dashboard] = await Promise.all([
-    getLeads(),
+  const [objects, questions, dashboard] = await Promise.all([
     getObjects(),
     getChatQuestions(),
     getDashboard(),
@@ -21,14 +24,9 @@ export default async function LeadsPage() {
           <h1>{t.title}</h1>
           <p className="mut">{t.hint}</p>
         </div>
-        <div className="tools">
-          <div className="search">
-            {t.search} <kbd>⌘K</kbd>
-          </div>
-          <div className="ib">🔔</div>
-        </div>
+        <TopTools />
       </div>
-      <LeadsScreen demo={leads} titles={titles} questions={questions} weekDelta={dashboard.leadsDelta} />
+      <LeadsScreen titles={titles} questions={questions} weekDelta={dashboard.leadsDelta} />
     </>
   );
 }

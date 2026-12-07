@@ -5,9 +5,11 @@ import { Fragment, useState, type ReactNode } from "react";
 import { FormattedInput } from "@/components/FormattedInput";
 import { Meter } from "@/components/Meter";
 import { Select } from "@/components/Select";
+import Link from "next/link";
 import type { CssVars } from "@/lib/css";
 import { newObjectId, saveObject, useHydrated, useStoredObjects, type StoredObject } from "@/lib/storage";
 import { T, typeLabels } from "@/lib/texts";
+import { toast } from "@/lib/toast";
 import { readinessLevel, type PropertyType } from "@/lib/types";
 import {
   STEPS,
@@ -28,12 +30,25 @@ const RING = { good: "#4be08a", gaps: "#ffb454", bad: "#ff6b7a" } as const;
 const FIELD_STEPS: FieldStep[] = ["basic", "legal", "docs"];
 
 /** Обёртка: ждёт браузер (черновик лежит в localStorage) и подставляет сохранённый объект. */
-export function Wizard({ draftId }: { draftId?: string }) {
+export function Wizard({ draftId, editId, seed }: { draftId?: string; editId?: string; seed?: StoredObject | null }) {
   const hydrated = useHydrated();
   const stored = useStoredObjects();
   if (!hydrated) return <div className="card mut">{w.loading}</div>;
-  const draft = draftId ? stored.find((o) => o.id === draftId) : undefined;
-  return <WizardForm key={draft?.id ?? "new"} draft={draft} />;
+  const id = editId ?? draftId;
+  const saved = id ? stored.find((o) => o.id === id && !o.deleted) : undefined;
+  // Изменённая копия в браузере важнее исходных демо-данных
+  const base = saved ?? (editId ? (seed ?? undefined) : undefined);
+  if (editId && !base) {
+    return (
+      <div className="card" style={{ maxWidth: 640 }}>
+        <p className="mut">{T.ux.edit.notFound}</p>
+        <Link className="btn" href="/objects">
+          {T.report.toList}
+        </Link>
+      </div>
+    );
+  }
+  return <WizardForm key={`${editId ? "e" : "d"}-${base?.id ?? "new"}`} draft={base} editing={!!editId} />;
 }
 
 const isEmpty = (v: FieldValue | undefined) => typeof v !== "string" || v.trim() === "";
@@ -155,11 +170,11 @@ function renderFields(
   return out;
 }
 
-function WizardForm({ draft }: { draft?: StoredObject }) {
+function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean }) {
   const router = useRouter();
   const [type, setType] = useState<PropertyType | null>(draft?.type ?? null);
   const [values, setValues] = useState<Values>(draft?.values ?? {});
-  const [step, setStep] = useState(draft?.step ?? 0);
+  const [step, setStep] = useState(editing ? 1 : (draft?.step ?? 0));
   const [error, setError] = useState<string | null>(null);
   /** Поля, ошибки которых уже можно показывать: покинутые или проверенные кнопкой «Дальше» */
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -200,8 +215,10 @@ function WizardForm({ draft }: { draft?: StoredObject }) {
         }
       }
     }
-    saveObject({ id: draft?.id ?? newObjectId(), type, values, step, status, updatedAt: Date.now() });
-    router.push("/objects");
+    const id = draft?.id ?? newObjectId();
+    saveObject({ id, type, values, step, status: editing ? (draft?.status ?? "review") : status, updatedAt: Date.now() });
+    toast(editing ? T.ux.toast.edited : status === "draft" ? T.ux.toast.draftSaved : T.ux.toast.saved);
+    router.push(editing ? `/objects/${id}` : "/objects");
   }
 
   function goNext() {
@@ -291,8 +308,8 @@ function WizardForm({ draft }: { draft?: StoredObject }) {
 
           <div className="row spread" style={{ marginTop: 8 }}>
             {type ? (
-              <button type="button" className="btn" onClick={() => persist("draft")}>
-                {w.saveDraft}
+              <button type="button" className="btn" onClick={() => persist(editing ? "review" : "draft")}>
+                {editing ? T.ux.edit.save : w.saveDraft}
               </button>
             ) : (
               <span />

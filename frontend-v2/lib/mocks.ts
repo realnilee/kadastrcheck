@@ -1,5 +1,6 @@
 /** Вымышленные данные из макета v2. Заменяются запросами к API Коли (см. lib/api.ts). */
-import type { ChatQuestion, CurrentUser, Dashboard, LeadRow, PropertyObject, PublicListing, Report } from "./types";
+import { readinessScore } from "./wizard-config";
+import type { ChatQuestion, CurrentUser, Dashboard, LeadRow, PropertyObject, PublicListing, Report, Values } from "./types";
 
 export const mockUser: CurrentUser = {
   name: "Анна Петрова",
@@ -9,7 +10,7 @@ export const mockUser: CurrentUser = {
   plan: "Пилот",
 };
 
-export const mockObjects: PropertyObject[] = [
+const baseObjects: PropertyObject[] = [
   {
     id: "office-tverskaya",
     shortTitle: "Офис, Тверская 18",
@@ -55,6 +56,32 @@ export const mockObjects: PropertyObject[] = [
     leads: null,
   },
 ];
+
+/** Вымышленные значения полей демо-объектов: по ним объект можно править, а отчёт и страницу строить по тем же правилам. */
+const demoValues: Record<string, Values> = {
+  "office-tverskaya": {
+    address: "Москва, ул. Тверская, 18", area: "120", price: "18 500 000", cadastral: "77:01:0001001:1234",
+    premisesKind: "Офис", noi: "260 000", tenants: "Есть арендатор, договор действует",
+    tax: "Юрлицо, НДС", hasEgrn: false, photos: "8",
+  },
+  "hotel-sosnovy-bor": {
+    address: "Республика Карелия, Сортавальский район, эко-отель «Сосновый бор»", area: "28", price: "4 200 000",
+    format: "Эко-отель / экопарк", stage: "Стройка", hasEgrn: false, photos: "8",
+  },
+  "flat-spb-78": {
+    address: "Санкт-Петербург, Невский проспект, 100, кв. 12", area: "78", price: "14 900 000",
+    owners: "2", minors: false, matcap: true, hasEgrn: false, photos: "10",
+  },
+  "house-12": {
+    address: "Московская область, Одинцовский район, д. Ивановка", area: "120", minors: false, matcap: false, hasEgrn: false,
+  },
+};
+
+/** Готовность считается по тем же полям и весам, что и в мастере, поэтому таблица, сводка и мастер не расходятся. */
+export const mockObjects: PropertyObject[] = baseObjects.map((o) => {
+  const values = demoValues[o.id];
+  return { ...o, values, readiness: values ? readinessScore(o.type, values) : o.readiness };
+});
 
 export const mockDashboard: Dashboard = {
   objectsInWork: 4,

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ObjectActions } from "@/components/ObjectActions";
+import { TopTools } from "@/components/TopTools";
 import { Fragment } from "react";
 import { IsoScene } from "@/components/IsoScene";
 import { Meter } from "@/components/Meter";
@@ -39,12 +41,7 @@ export function ReportView({ object, report }: { object: PropertyObject; report:
             <Link href="/objects">{r.crumbList}</Link> / {object.title}
           </div>
         </div>
-        <div className="tools">
-          <div className="search">
-            {r.search} <kbd>⌘K</kbd>
-          </div>
-          <div className="ib">🔔</div>
-        </div>
+        <TopTools />
       </div>
 
       <div className="path">
@@ -77,14 +74,7 @@ export function ReportView({ object, report }: { object: PropertyObject; report:
             <h1>{object.title}</h1>
             <p className="mut">{report.summary}</p>
           </div>
-          <div className="row" style={{ flexDirection: "column", alignItems: "stretch" }}>
-            <Link className="btn pri" href={`/o/${object.id}`}>
-              {r.publicPage}
-            </Link>
-            <Link className="btn" href="/new">
-              {r.editData}
-            </Link>
-          </div>
+          <ObjectActions id={object.id} />
         </div>
       </div>
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChatWidget } from "@/components/ChatWidget";
 import { IsoScene } from "@/components/IsoScene";
 import { LeadForm } from "@/components/LeadForm";
-import { MapStub } from "@/components/MapStub";
+import { StaticMap } from "@/components/StaticMap";
 import { T } from "@/lib/texts";
 import type { PublicListing } from "@/lib/types";
 
@@ -83,7 +83,7 @@ export function PublicListingView({ listing }: { listing: PublicListing }) {
 
             <div className="card deep">
               <h2>{p.location}</h2>
-              <MapStub pins={listing.pins} />
+              <StaticMap pins={listing.pins} />
             </div>
           </div>
 
