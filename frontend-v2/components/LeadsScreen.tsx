@@ -1,0 +1,166 @@
+"use client";
+
+import { useState } from "react";
+import { Meter } from "@/components/Meter";
+import { TelegramCard } from "@/components/TelegramCard";
+import type { CssVars } from "@/lib/css";
+import { whenLabel } from "@/lib/format";
+import { useLeads } from "@/lib/leads";
+import { T } from "@/lib/texts";
+import type { ChatQuestion, LeadRow, LeadStatus } from "@/lib/types";
+
+const t = T.leads;
+type Filter = "all" | LeadStatus;
+
+const statusChip: Record<LeadStatus, string> = { new: "chip bad", work: "chip warn", closed: "chip ok" };
+
+export function LeadsScreen({
+  demo,
+  titles,
+  questions,
+  weekDelta,
+}: {
+  demo: LeadRow[];
+  /** Короткие названия объектов по id */
+  titles: Record<string, string>;
+  questions: ChatQuestion[];
+  weekDelta: string;
+}) {
+  const [filter, setFilter] = useState<Filter>("all");
+
+  // Заявки с публичной страницы лежат в браузере, показываем их сверху
+  const mine: LeadRow[] = useLeads().map((l) => ({
+    id: l.id,
+    name: l.name,
+    contact: l.contact,
+    role: l.role,
+    objectId: l.objectId,
+    whenLabel: whenLabel(l.createdAt),
+    status: "new",
+  }));
+  const rows = [...mine, ...demo];
+
+  const count = (s: LeadStatus) => rows.filter((r) => r.status === s).length;
+  const total = rows.length;
+  const pct = (n: number) => (total ? Math.round((100 * n) / total) : 0);
+  const shown = filter === "all" ? rows : rows.filter((r) => r.status === filter);
+  const maxQ = Math.max(...questions.map((q) => q.count), 1);
+
+  const first = rows[0];
+  const preview = {
+    object: first ? (titles[first.objectId] ?? "") : "",
+    who: first ? `${first.name}, ${first.role.toLowerCase()}` : "",
+    contact: first?.contact ?? "",
+    when: first?.whenLabel ?? "",
+  };
+
+  return (
+    <>
+      <div className="grid g4">
+        <div className="card kpi">
+          <div className="l">{t.kpi.total}</div>
+          <b>{total}</b>
+          <div className="d">
+            <i>{weekDelta}</i> {t.kpi.totalDelta}
+          </div>
+        </div>
+        <div className="card kpi">
+          <div className="l">{t.kpi.new}</div>
+          <span className="dial" style={{ "--p": `${pct(count("new"))}%`, "--c": "#ff6b7a" } as CssVars}>
+            {count("new")}
+          </span>
+          <b>{count("new")}</b>
+          <div className="d">{t.kpi.newHint}</div>
+        </div>
+        <div className="card kpi">
+          <div className="l">{t.kpi.work}</div>
+          <span className="dial" style={{ "--p": `${pct(count("work"))}%` } as CssVars}>
+            {count("work")}
+          </span>
+          <b>{count("work")}</b>
+          <div className="d">{t.kpi.workHint}</div>
+        </div>
+        <div className="card kpi">
+          <div className="l">{t.kpi.closed}</div>
+          <span className="dial" style={{ "--p": `${pct(count("closed"))}%`, "--c": "#4be08a" } as CssVars}>
+            {count("closed")}
+          </span>
+          <b>{count("closed")}</b>
+        </div>
+      </div>
+
+      <div className="lay">
+        <div>
+          <div className="row" style={{ marginBottom: 12, gap: 8 }} role="group">
+            {(["all", "new", "work", "closed"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                className={filter === f ? "chip acc" : "chip"}
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+              >
+                {t.filters[f]} · {f === "all" ? total : count(f)}
+              </button>
+            ))}
+          </div>
+
+          <div className="card" style={{ padding: 8 }}>
+            <table className="t">
+              <thead>
+                <tr>
+                  <th>{t.table.who}</th>
+                  <th>{t.table.object}</th>
+                  <th>{t.table.role}</th>
+                  <th>{t.table.when}</th>
+                  <th>{t.table.status}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <b>{r.name}</b>
+                      <div className="mut small">{r.contact}</div>
+                    </td>
+                    <td>{titles[r.objectId] ?? r.objectId}</td>
+                    <td>
+                      <span className={r.role === "Инвестор" ? "chip info" : "chip"}>{r.role}</span>
+                    </td>
+                    <td className="mut">{r.whenLabel}</td>
+                    <td>
+                      <span className={statusChip[r.status]}>{t.status[r.status]}</span>
+                    </td>
+                  </tr>
+                ))}
+                {shown.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="mut">
+                      {t.table.empty}
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="card" style={{ marginTop: 12 }}>
+            <h2>{t.questions.title}</h2>
+            <p className="mut small">{t.questions.hint}</p>
+            {questions.map((q) => (
+              <div className="q" key={q.text}>
+                <span>«{q.text}»</span>
+                <Meter value={Math.round((100 * q.count) / maxQ)} cells={10} size="sm" fill="f" />
+                <b>{q.count}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <aside className="grid" id="telegram">
+          <TelegramCard preview={preview} />
+        </aside>
+      </div>
+    </>
+  );
+}
