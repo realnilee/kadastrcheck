@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormattedInput } from "@/components/FormattedInput";
+import { apiLive, apiLogin, apiRegister } from "@/lib/api-client";
 import { startSession } from "@/lib/auth";
 import { T } from "@/lib/texts";
 import { rules } from "@/lib/validators";
@@ -26,10 +27,26 @@ export function LoginForm() {
   const err = (k: Key) => (shown[k] ? problems[k] : null);
   const touch = (k: Key) => setShown((s) => ({ ...s, [k]: true }));
 
-  function submit(e: React.FormEvent) {
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     setShown({ email: true, password: true, name: true });
     if (problems.email || problems.password || problems.name) return;
+    setFormError(null);
+    if (apiLive) {
+      setBusy(true);
+      try {
+        if (mode === "register") await apiRegister(name.trim(), email, password);
+        await apiLogin(email, password);
+      } catch (x) {
+        setFormError(x instanceof Error ? x.message : T.ux.register.failed);
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
+    }
     startSession(email, mode === "register" ? name.trim() : undefined);
     router.push("/objects");
   }
@@ -93,7 +110,12 @@ export function LoginForm() {
           </p>
         ) : null}
       </div>
-      <button type="submit" className="btn pri lg" style={{ width: "100%" }}>
+      {formError ? (
+        <p className="err" role="alert">
+          {formError}
+        </p>
+      ) : null}
+      <button type="submit" className="btn pri lg" style={{ width: "100%" }} disabled={busy}>
         {mode === "register" ? T.ux.register.submit : T.login.submit}
       </button>
       <p className="mut small" style={{ textAlign: "center", marginTop: 12 }}>

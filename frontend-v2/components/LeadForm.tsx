@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FormattedInput } from "@/components/FormattedInput";
 import { Modal } from "@/components/Modal";
 import { Select } from "@/components/Select";
+import { apiCreateLead, apiLive } from "@/lib/api-client";
 import { addLead } from "@/lib/leads";
 import { T } from "@/lib/texts";
 import type { LeadRole } from "@/lib/types";
@@ -32,11 +33,21 @@ export function LeadForm({ objectId }: { objectId: string }) {
   const err = (k: Key) => (shown[k] ? problems[k] : null);
   const touch = (k: Key) => setShown((s) => ({ ...s, [k]: true }));
 
-  function submit(e: React.FormEvent) {
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     setShown({ name: true, contact: true, consent: true });
     if (problems.name || problems.contact || problems.consent) return;
-    addLead({ objectId, name: name.trim(), contact: contact.trim(), role });
+    const lead = { name: name.trim(), contact: contact.trim(), role };
+    setSendError(null);
+    try {
+      if (apiLive) await apiCreateLead(objectId, lead);
+      else addLead({ objectId, ...lead });
+    } catch (x) {
+      setSendError(x instanceof Error ? x.message : T.pub.form.sendFailed);
+      return;
+    }
     setDone(true);
   }
 
@@ -128,6 +139,11 @@ export function LeadForm({ objectId }: { objectId: string }) {
         </span>
       </label>
       {err("consent") ? <p className="err">{err("consent")}</p> : null}
+      {sendError ? (
+        <p className="err" role="alert">
+          {sendError}
+        </p>
+      ) : null}
       <button type="submit" className="btn pri lg" style={{ width: "100%", marginTop: 14 }}>
         {f.submit}
       </button>

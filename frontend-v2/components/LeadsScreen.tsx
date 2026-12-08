@@ -5,6 +5,7 @@ import { Meter } from "@/components/Meter";
 import { Select } from "@/components/Select";
 import { TelegramCard } from "@/components/TelegramCard";
 import type { CssVars } from "@/lib/css";
+import { apiLive, apiSetLeadStatus } from "@/lib/api-client";
 import { useLeadRows, useObjects } from "@/lib/cabinet";
 import { useChatLog } from "@/lib/chatlog";
 import { setLeadStatus } from "@/lib/lead-status";
@@ -142,6 +143,7 @@ export function LeadsScreen({
                           const next = STATUSES.find((x) => t.status[x] === label);
                           if (next && next !== r.status) {
                             setLeadStatus(r.id, next);
+                            if (apiLive) apiSetLeadStatus(r.id, next).catch((x) => toast(x instanceof Error ? x.message : T.ux.register.failed, { tone: "info" }));
                             toast(T.ux.toast.leadStatus);
                           }
                         }}

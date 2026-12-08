@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
+import { apiLive, apiLogout } from "@/lib/api-client";
 import { endSession, useAccount } from "@/lib/auth";
 import { useCabinet, useLeadRows, useObjects } from "@/lib/cabinet";
 import { createStore } from "@/lib/local-store";
@@ -27,7 +28,8 @@ export function Sidebar() {
   const [asking, setAsking] = useState(false);
   const isOn = (href: string) => !href.includes("#") && pathname.startsWith(href);
 
-  function logout() {
+  async function logout() {
+    if (apiLive) await apiLogout().catch(() => null);
     endSession();
     toast(T.ux.toast.loggedOut, { tone: "info" });
     router.push("/");
