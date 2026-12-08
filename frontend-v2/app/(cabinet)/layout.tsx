@@ -16,9 +16,14 @@ export default async function CabinetLayout({ children }: { children: React.Reac
   return (
     <CabinetProvider value={{ user, dashboard, objects, leads, pageIds }}>
       <AuthGate>
+        <a className="skip" href="#content">
+          {T.ux.skip}
+        </a>
         <div className="app">
           <Sidebar />
-          <main className="main">{children}</main>
+          <main className="main" id="content" tabIndex={-1}>
+            {children}
+          </main>
         </div>
         <CommandPalette />
       </AuthGate>

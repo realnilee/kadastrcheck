@@ -336,3 +336,12 @@ small{font-size:max(12px,.8em)}
 }
 @media(max-width:520px){.grid.g4{grid-template-columns:1fr}.note{display:none}.pop{top:64px}}
 @media(max-width:700px){.search kbd{display:none}.search span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.skip{position:fixed;left:12px;top:-60px;z-index:100;background:#eceef2;color:#111;padding:10px 16px;border-radius:10px;font-weight:600}
+.skip:focus{top:12px}
+main:focus{outline:none}
+.realmap{height:230px;border-radius:12px;overflow:hidden;background:#0e0d0e}
+.realmap .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.7)}
+.realmap .leaflet-control-attribution{background:#000a;color:#9aa;font-size:12px}.realmap .leaflet-control-attribution a{color:#9cc9e8}
+.realmap .leaflet-popup-content-wrapper{background:var(--card2);color:var(--fg)}.realmap .leaflet-popup-tip{background:var(--card2)}.realmap .leaflet-popup-content a{color:var(--info);font-weight:600}
+.geo-pin i{display:block;width:18px;height:18px;border-radius:50%;background:var(--bad);border:3px solid #fff;box-shadow:0 0 0 2px #0006}
+.geo-pin i.g{background:var(--ok)}

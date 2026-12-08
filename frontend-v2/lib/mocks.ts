@@ -78,9 +78,17 @@ const demoValues: Record<string, Values> = {
 };
 
 /** Готовность считается по тем же полям и весам, что и в мастере, поэтому таблица, сводка и мастер не расходятся. */
+/** Ориентировочные координаты демо-адресов (для карты); настоящие придут от геокодинга на бэкенде. */
+const demoCoords: Record<string, { lat: number; lng: number }> = {
+  "office-tverskaya": { lat: 55.7637, lng: 37.6046 },
+  "hotel-sosnovy-bor": { lat: 61.7036, lng: 30.6918 },
+  "flat-spb-78": { lat: 59.9323, lng: 30.3394 },
+  "house-12": { lat: 55.6783, lng: 37.2778 },
+};
+
 export const mockObjects: PropertyObject[] = baseObjects.map((o) => {
   const values = demoValues[o.id];
-  return { ...o, values, readiness: values ? readinessScore(o.type, values) : o.readiness };
+  return { ...o, ...demoCoords[o.id], values, readiness: values ? readinessScore(o.type, values) : o.readiness };
 });
 
 export const mockDashboard: Dashboard = {

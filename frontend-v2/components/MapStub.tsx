@@ -1,8 +1,12 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import dynamic from "next/dynamic";
+import { useMemo, useState, type CSSProperties } from "react";
+import type { GeoPin } from "@/components/RealMap";
 import { useObjects } from "@/lib/cabinet";
 import { T } from "@/lib/texts";
+
+const RealMap = dynamic(() => import("@/components/RealMap"), { ssr: false, loading: () => <div className="realmap" /> });
 
 // Позиции схематичные: настоящие координаты придут вместе с картой
 const SPOTS = [
@@ -18,7 +22,19 @@ const SPOTS = [
 export function MapStub() {
   const objects = useObjects();
   const [gapsOnly, setGapsOnly] = useState(false);
-  const shown = (gapsOnly ? objects.filter((o) => o.readiness < 60) : objects).slice(0, SPOTS.length);
+  const filtered = gapsOnly ? objects.filter((o) => o.readiness < 60) : objects;
+  const shown = filtered.slice(0, SPOTS.length);
+  // Настоящая карта, когда у объектов есть координаты; иначе схема-заглушка
+  const geo = useMemo<GeoPin[]>(
+    () =>
+      filtered.flatMap((o) =>
+        o.lat !== undefined && o.lng !== undefined
+          ? [{ id: o.id, label: `${o.shortTitle} · ${o.readiness}`, lat: o.lat, lng: o.lng, good: o.readiness >= 60, href: o.status === "draft" ? `/new?draft=${o.id}` : `/objects/${o.id}` }]
+          : [],
+      ),
+    [filtered],
+  );
+  const noCoords = filtered.length - geo.length;
 
   return (
     <>
@@ -30,6 +46,12 @@ export function MapStub() {
           {T.objects.map.gaps}
         </button>
       </div>
+      {geo.length ? (
+        <>
+          <RealMap pins={geo} />
+          {noCoords > 0 ? <p className="hint">{T.ux.map.noCoords(noCoords)}</p> : null}
+        </>
+      ) : (
       <div className="mapbox">
         <svg viewBox="0 0 400 230" preserveAspectRatio="none" aria-hidden="true">
           <g fill="none" stroke="#ffc9a8" strokeWidth="1.2" opacity=".7">
@@ -51,6 +73,7 @@ export function MapStub() {
         })}
         {shown.length === 0 ? <p className="mut small" style={{ position: "absolute", inset: "40% 0 0", textAlign: "center" }}>{T.objects.map.none}</p> : null}
       </div>
+      )}
     </>
   );
 }

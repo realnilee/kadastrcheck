@@ -44,7 +44,7 @@ export function useObjects(): PropertyObject[] {
       const s = byId.get(d.id);
       if (!s) return [d];
       if (s.deleted) return [];
-      return [{ ...toPropertyObject(s), place: d.place, leads: d.leads }];
+      return [{ ...toPropertyObject(s), place: d.place, leads: d.leads, lat: d.lat, lng: d.lng }];
     });
     return [...mine, ...rest];
   }, [demo, stored]);

@@ -12,7 +12,7 @@ const p = T.pub;
 export function PublicListingView({ listing, photos }: { listing: PublicListing; photos?: string[] }) {
   return (
     <div className="pubwrap">
-      <div className="pub">
+      <main className="pub" id="content">
         <div className="pubbar">
           <div className="logo" style={{ padding: 0 }}>
             <i>К</i>
@@ -112,7 +112,7 @@ export function PublicListingView({ listing, photos }: { listing: PublicListing;
             <LeadForm objectId={listing.objectId} />
           </aside>
         </div>
-      </div>
+      </main>
 
       <ChatWidget greeting={listing.chat.greeting} quick={listing.chat.quick} />
       <div className="note" style={{ left: 14, right: "auto" }}>
