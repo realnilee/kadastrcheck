@@ -14,6 +14,7 @@ export interface StoredObject {
   id: string;
   type: PropertyType;
   values: Values;
+  photos?: string[];
   /** Шаг мастера, на котором остановились (для «Продолжить») */
   step: number;
   status: "draft" | "review" | "published";
@@ -71,5 +72,6 @@ export function toPropertyObject(o: StoredObject): PropertyObject {
     status: o.status,
     leads: o.status === "draft" ? null : 0,
     values: o.values,
+    photos: o.photos,
   };
 }

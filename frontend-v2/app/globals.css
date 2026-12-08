@@ -310,3 +310,29 @@ button.chip{min-height:32px}
 }
 small{font-size:max(12px,.8em)}
 .lay>*,.r2>*,.m2>*{min-width:0}
+.thumbs{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.thumbs li{position:relative;width:84px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs button{position:absolute;top:2px;right:2px;width:24px;height:24px;border:0;border-radius:50%;background:#000a;color:#fff;cursor:pointer;line-height:1}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.gal .ph{overflow:hidden;padding:0;min-height:0;position:relative}
+.gal img{position:absolute;inset:0}
+
+/* ===== Мобильная версия кабинета ===== */
+@media(max-width:900px){
+  .app{grid-template-columns:1fr;padding:8px;gap:8px}
+  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px 10px;gap:4px;border-radius:16px}
+  .side .logo{padding:2px 6px}
+  .side .ws,.side .sec,.side .promo,.side .me>div{display:none}
+  .side nav{display:flex;gap:2px;flex-wrap:wrap;order:3;width:100%}
+  .side nav a{padding:8px 10px;font-size:13px}
+  .side .me{margin-left:auto;padding:0;gap:6px}
+  .main{border-radius:16px}
+  .grid.g4{grid-template-columns:1fr 1fr}
+  .r2,.m2,.lay{grid-template-columns:1fr}
+  .stick{position:static}
+  .two{grid-template-columns:1fr}
+  .top h1{font-size:20px}
+}
+@media(max-width:520px){.grid.g4{grid-template-columns:1fr}.note{display:none}.pop{top:64px}}
+@media(max-width:700px){.search kbd{display:none}.search span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
 import { FormattedInput } from "@/components/FormattedInput";
 import { Meter } from "@/components/Meter";
+import { PhotoPicker } from "@/components/PhotoPicker";
 import { Select } from "@/components/Select";
 import Link from "next/link";
 import type { CssVars } from "@/lib/css";
@@ -142,12 +143,19 @@ function renderFields(
   errorFor: (f: FieldDef) => string | null,
   onChange: (key: string, v: FieldValue) => void,
   onBlur: (key: string) => void,
+  photoSlot?: ReactNode,
 ): ReactNode[] {
   const out: ReactNode[] = [];
   let pair: FieldDef[] = [];
-  const input = (f: FieldDef) => (
-    <FieldInput key={f.key} f={f} value={values[f.key]} error={errorFor(f)} onChange={onChange} onBlur={onBlur} />
-  );
+  const input = (f: FieldDef) =>
+    f.key === "photos" && photoSlot ? (
+      <div key={f.key}>
+        <FieldInput f={f} value={values[f.key]} error={errorFor(f)} onChange={onChange} onBlur={onBlur} />
+        {photoSlot}
+      </div>
+    ) : (
+      <FieldInput key={f.key} f={f} value={values[f.key]} error={errorFor(f)} onChange={onChange} onBlur={onBlur} />
+    );
   const flush = () => {
     if (!pair.length) return;
     out.push(
@@ -174,6 +182,7 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
   const router = useRouter();
   const [type, setType] = useState<PropertyType | null>(draft?.type ?? null);
   const [values, setValues] = useState<Values>(draft?.values ?? {});
+  const [photos, setPhotos] = useState<string[]>(draft?.photos ?? []);
   const [step, setStep] = useState(editing ? 1 : (draft?.step ?? 0));
   const [error, setError] = useState<string | null>(null);
   /** Поля, ошибки которых уже можно показывать: покинутые или проверенные кнопкой «Дальше» */
@@ -216,7 +225,7 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
       }
     }
     const id = draft?.id ?? newObjectId();
-    saveObject({ id, type, values, step, status: editing ? (draft?.status ?? "review") : status, updatedAt: Date.now() });
+    saveObject({ id, type, values, photos, step, status: editing ? (draft?.status ?? "review") : status, updatedAt: Date.now() });
     toast(editing ? T.ux.toast.edited : status === "draft" ? T.ux.toast.draftSaved : T.ux.toast.saved);
     router.push(editing ? `/objects/${id}` : "/objects");
   }
@@ -271,7 +280,20 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
           {type && stepKey !== "type" && stepKey !== "check" ? (
             <>
               <h2>{w.steps[stepKey]}</h2>
-              {renderFields(fieldsFor(type, stepKey), values, errorFor, setValue, touch)}
+              {renderFields(
+                fieldsFor(type, stepKey),
+                values,
+                errorFor,
+                setValue,
+                touch,
+                <PhotoPicker
+                  photos={photos}
+                  onChange={(next) => {
+                    setPhotos(next);
+                    setValue("photos", String(next.length));
+                  }}
+                />,
+              )}
             </>
           ) : null}
 

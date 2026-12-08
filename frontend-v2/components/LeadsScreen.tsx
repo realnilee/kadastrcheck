@@ -5,7 +5,7 @@ import { Meter } from "@/components/Meter";
 import { Select } from "@/components/Select";
 import { TelegramCard } from "@/components/TelegramCard";
 import type { CssVars } from "@/lib/css";
-import { useLeadRows } from "@/lib/cabinet";
+import { useLeadRows, useObjects } from "@/lib/cabinet";
 import { useChatLog } from "@/lib/chatlog";
 import { setLeadStatus } from "@/lib/lead-status";
 import { toast } from "@/lib/toast";
@@ -18,7 +18,7 @@ type Filter = "all" | LeadStatus;
 const STATUSES: LeadStatus[] = ["new", "work", "closed"];
 
 export function LeadsScreen({
-  titles,
+  titles: demoTitles,
   questions,
   weekDelta,
 }: {
@@ -30,6 +30,8 @@ export function LeadsScreen({
   const [filter, setFilter] = useState<Filter>("all");
 
   const rows = useLeadRows();
+  // Названия берём и у объектов, добавленных в браузере
+  const titles = { ...demoTitles, ...Object.fromEntries(useObjects().map((o) => [o.id, o.shortTitle])) };
   // Вопросы из чата: вопросы покупателей из этого браузера добавляются к демо-списку
   const asked = useChatLog();
   const allQuestions: ChatQuestion[] = [...questions];

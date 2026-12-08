@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { deleteWithUndo } from "@/components/ObjectsTable";
-import { useCabinet } from "@/lib/cabinet";
+import { useCabinet, useObjects } from "@/lib/cabinet";
+import { buildListing } from "@/lib/listing";
 import { T } from "@/lib/texts";
 
 /** Кнопки на странице объекта: публичная страница, изменение данных, удаление (с возможностью отменить). */
 export function ObjectActions({ id }: { id: string }) {
   const router = useRouter();
   const { pageIds } = useCabinet();
-  const hasPage = pageIds.includes(id);
+  const object = useObjects().find((o) => o.id === id);
+  const hasPage = pageIds.includes(id) || (!!object && buildListing(object) !== null);
   return (
     <div className="row" style={{ flexDirection: "column", alignItems: "stretch" }}>
       {hasPage ? (

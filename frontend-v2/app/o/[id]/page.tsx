@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { LiveListing } from "@/components/LiveListing";
 import { PublicListingView } from "@/components/PublicListingView";
-import { getPublicListing } from "@/lib/api";
+import { getObject, getPublicListing } from "@/lib/api";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -12,6 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function PublicPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const listing = await getPublicListing(id);
-  if (!listing) notFound();
-  return <PublicListingView listing={listing} />;
+  // Подготовленная страница (демо-офис) собирается на сервере; для остальных объектов её строит браузер из введённых фактов
+  if (listing) return <PublicListingView listing={listing} />;
+  return <LiveListing id={id} demo={await getObject(id)} />;
 }

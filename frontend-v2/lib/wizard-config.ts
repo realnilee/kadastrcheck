@@ -72,7 +72,7 @@ export const FIELDS: FieldDef[] = [
 
   // Документы и фото: для всех типов
   { key: "hasEgrn", label: "Есть выписка ЕГРН", kind: "checkbox", step: "docs", weight: 10, tip: "Загрузите выписку ЕГРН" },
-  { key: "photos", label: "Сколько фото готово", kind: "text", step: "docs", placeholder: "8", hint: "Загрузка файлов появится после подключения бэкенда. Пока укажите число.", rule: rules.photos, weight: 8, tip: "Не меньше 8 фото", filled: (v) => Number(String(v ?? "").trim()) >= 8 },
+  { key: "photos", label: "Сколько фото готово", kind: "text", step: "docs", placeholder: "8", hint: "Число обновляется, когда вы загружаете фото ниже; его можно поправить вручную.", rule: rules.photos, weight: 8, tip: "Не меньше 8 фото", filled: (v) => Number(String(v ?? "").trim()) >= 8 },
 ];
 
 export function fieldsFor(type: PropertyType, step: FieldStep): FieldDef[] {

@@ -28,6 +28,8 @@ export interface PropertyObject {
   leads: number | null;
   /** Значения полей мастера: нужны, чтобы править объект и строить отчёт и страницу */
   values?: Values;
+  /** Миниатюры загруженных фото (пока лежат в браузере) */
+  photos?: string[];
 }
 
 export interface LeadSource {
