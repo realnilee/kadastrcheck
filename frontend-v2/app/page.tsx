@@ -22,11 +22,11 @@ export default function LoginPage() {
         </div>
         <span className="small mut">{T.login.versionNote}</span>
       </section>
-      <section className="form">
+      <main className="form" id="content">
         <div className="box">
           <LoginForm />
         </div>
-      </section>
+      </main>
     </div>
   );
 }

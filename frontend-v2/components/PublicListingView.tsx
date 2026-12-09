@@ -2,17 +2,17 @@ import Link from "next/link";
 import { ChatWidget } from "@/components/ChatWidget";
 import { IsoScene } from "@/components/IsoScene";
 import { LeadForm } from "@/components/LeadForm";
-import { MapStub } from "@/components/MapStub";
+import { StaticMap } from "@/components/StaticMap";
 import { T } from "@/lib/texts";
 import type { PublicListing } from "@/lib/types";
 
 const p = T.pub;
 
 /** Публичная страница объекта: её видит покупатель без входа в кабинет. */
-export function PublicListingView({ listing }: { listing: PublicListing }) {
+export function PublicListingView({ listing, photos }: { listing: PublicListing; photos?: string[] }) {
   return (
     <div className="pubwrap">
-      <div className="pub">
+      <main className="pub" id="content">
         <div className="pubbar">
           <div className="logo" style={{ padding: 0 }}>
             <i>К</i>
@@ -25,18 +25,33 @@ export function PublicListingView({ listing }: { listing: PublicListing }) {
 
         <div className="gal">
           <div className="ph">
-            <IsoScene
-              unit={26}
-              ox={300}
-              oy={120}
-              n={5}
-              viewBox="0 0 600 350"
-              preserveAspectRatio="xMidYMid slice"
-              style={{ background: "radial-gradient(circle at 50% 40%,#2a2d32,#0b0b0c)" }}
-            />
+            {photos?.[0] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photos[0]} alt={listing.headline} />
+            ) : (
+              <IsoScene
+                unit={26}
+                ox={300}
+                oy={120}
+                n={5}
+                viewBox="0 0 600 350"
+                preserveAspectRatio="xMidYMid slice"
+                style={{ background: "radial-gradient(circle at 50% 40%,#2a2d32,#0b0b0c)" }}
+              />
+            )}
           </div>
-          <div className="ph">{p.photo2}</div>
-          <div className="ph">{p.plan}</div>
+          {[photos?.[1], photos?.[2]].map((src, i) => (
+            <div className="ph" key={i}>
+              {src ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={src} alt={`${listing.headline}, фото ${i + 2}`} />
+              ) : i === 0 ? (
+                p.photo2
+              ) : (
+                p.plan
+              )}
+            </div>
+          ))}
         </div>
 
         <div className="lay">
@@ -63,12 +78,16 @@ export function PublicListingView({ listing }: { listing: PublicListing }) {
             <div className="card" style={{ marginBottom: 12 }}>
               <h2>{p.about}</h2>
               <p>{listing.about}</p>
-              <h3 style={{ marginTop: 14 }}>{p.advantages}</h3>
-              <ul className="mut" style={{ margin: 0, paddingLeft: 18 }}>
-                {listing.advantages.map((a) => (
-                  <li key={a}>{a}</li>
-                ))}
-              </ul>
+              {listing.advantages.length ? (
+                <>
+                  <h3 style={{ marginTop: 14 }}>{p.advantages}</h3>
+                  <ul className="mut" style={{ margin: 0, paddingLeft: 18 }}>
+                    {listing.advantages.map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
             </div>
 
             <div className="card" style={{ marginBottom: 12 }}>
@@ -83,7 +102,7 @@ export function PublicListingView({ listing }: { listing: PublicListing }) {
 
             <div className="card deep">
               <h2>{p.location}</h2>
-              <MapStub pins={listing.pins} />
+              <StaticMap pins={listing.pins} />
             </div>
           </div>
 
@@ -93,7 +112,7 @@ export function PublicListingView({ listing }: { listing: PublicListing }) {
             <LeadForm objectId={listing.objectId} />
           </aside>
         </div>
-      </div>
+      </main>
 
       <ChatWidget greeting={listing.chat.greeting} quick={listing.chat.quick} />
       <div className="note" style={{ left: 14, right: "auto" }}>

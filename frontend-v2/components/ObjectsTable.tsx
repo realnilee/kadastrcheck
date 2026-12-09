@@ -1,17 +1,37 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { Meter } from "@/components/Meter";
-import { toPropertyObject, useStoredObjects } from "@/lib/storage";
+import { useObjects } from "@/lib/cabinet";
+import { removeObject, restoreObject } from "@/lib/storage";
 import { readinessLabels, statusChip, statusLabels, T, typeChip, typeLabels } from "@/lib/texts";
-import { readinessLevel, type PropertyObject } from "@/lib/types";
+import { toast } from "@/lib/toast";
+import { readinessLevel } from "@/lib/types";
 
 const t = T.objects.table;
+const u = T.ux.objects;
 
-/** Таблица объектов: сначала добавленные в мастере (localStorage), затем демо-объекты. */
-export function ObjectsTable({ demo }: { demo: PropertyObject[] }) {
-  const mine = useStoredObjects().map((o) => toPropertyObject(o));
-  const rows = [...mine, ...demo];
+/** Удаление без подтверждающего окна: сообщение с кнопкой «Отменить» безопаснее и быстрее. */
+export function deleteWithUndo(id: string): void {
+  removeObject(id);
+  toast(T.ux.toast.deleted, { action: { label: T.ux.toast.undo, run: () => restoreObject(id) } });
+}
+
+/** Таблица объектов: добавленные в мастере, затем демо; с учётом правок и удалений. */
+export function ObjectsTable() {
+  const rows = useObjects();
+
+  if (rows.length === 0) {
+    return (
+      <div style={{ padding: 24 }}>
+        <p className="mut">{u.empty}</p>
+        <Link className="btn pri" href="/new">
+          {u.addFirst}
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <table className="t">
@@ -56,15 +76,25 @@ export function ObjectsTable({ demo }: { demo: PropertyObject[] }) {
               <b>{o.leads ?? "—"}</b>
             </td>
             <td>
-              {o.status === "draft" ? (
-                <Link className="btn sm" href={o.id.startsWith("obj-") ? `/new?draft=${o.id}` : "/new"}>
-                  {t.resume}
-                </Link>
-              ) : (
-                <Link className="btn sm" href={`/objects/${o.id}`}>
-                  {t.report}
-                </Link>
-              )}
+              <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+                {o.status === "draft" ? (
+                  <Link className="btn sm" href={`/new?draft=${o.id}`}>
+                    {t.resume}
+                  </Link>
+                ) : (
+                  <Link className="btn sm" href={`/objects/${o.id}`}>
+                    {t.report}
+                  </Link>
+                )}
+                {o.status !== "draft" ? (
+                  <Link className="ib sm" href={`/new?edit=${o.id}`} aria-label={`${u.editAria}: ${o.shortTitle}`} title={u.edit}>
+                    <Icon name="edit" />
+                  </Link>
+                ) : null}
+                <button type="button" className="ib sm" aria-label={`${u.removeAria}: ${o.shortTitle}`} title={u.remove} onClick={() => deleteWithUndo(o.id)}>
+                  <Icon name="trash" />
+                </button>
+              </div>
             </td>
           </tr>
         ))}

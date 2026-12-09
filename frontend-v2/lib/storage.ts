@@ -1,22 +1,27 @@
 "use client";
 
 /**
- * Объекты, добавленные в мастере, хранятся в localStorage браузера (до подключения бэкенда).
- * Общая логика хранилища в local-store.ts.
+ * Объекты, добавленные или изменённые в браузере (до подключения бэкенда).
+ * Запись с тем же id, что у демо-объекта, заменяет его. Удаление помечает запись (deleted),
+ * для демо-объекта создаёт «надгробие» (tombstone), поэтому удаление можно отменить.
  */
 import { createStore, useHydrated } from "./local-store";
-import { readinessScore, type Values } from "./wizard-config";
+import { readinessScore } from "./wizard-config";
 import { typeLabels } from "./texts";
-import type { PropertyObject, PropertyType } from "./types";
+import type { PropertyObject, PropertyType, Values } from "./types";
 
 export interface StoredObject {
   id: string;
   type: PropertyType;
   values: Values;
+  photos?: string[];
   /** Шаг мастера, на котором остановились (для «Продолжить») */
   step: number;
-  status: "draft" | "review";
+  status: "draft" | "review" | "published";
   updatedAt: number;
+  deleted?: boolean;
+  /** Пустая запись, которая только скрывает демо-объект с этим id */
+  tombstone?: boolean;
 }
 
 const store = createStore<StoredObject>("kadastrio_objects");
@@ -26,6 +31,22 @@ export { useHydrated };
 
 export function saveObject(obj: StoredObject): void {
   store.write([obj, ...store.read().filter((o) => o.id !== obj.id)]);
+}
+
+export function removeObject(id: string): void {
+  const list = store.read();
+  if (list.some((o) => o.id === id)) {
+    store.write(list.map((o) => (o.id === id ? { ...o, deleted: true } : o)));
+  } else {
+    store.write([{ id, type: "private", values: {}, step: 0, status: "draft", updatedAt: Date.now(), deleted: true, tombstone: true }, ...list]);
+  }
+}
+
+export function restoreObject(id: string): void {
+  const list = store.read();
+  const cur = list.find((o) => o.id === id);
+  if (!cur) return;
+  store.write(cur.tombstone ? list.filter((o) => o.id !== id) : list.map((o) => (o.id === id ? { ...o, deleted: false } : o)));
 }
 
 export function newObjectId(): string {
@@ -50,5 +71,7 @@ export function toPropertyObject(o: StoredObject): PropertyObject {
     readiness: readinessScore(o.type, o.values),
     status: o.status,
     leads: o.status === "draft" ? null : 0,
+    values: o.values,
+    photos: o.photos,
   };
 }

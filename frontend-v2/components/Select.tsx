@@ -15,6 +15,8 @@ export function Select({
   invalid,
   describedBy,
   onBlur,
+  label,
+  compact,
 }: {
   id: string;
   value: string;
@@ -24,6 +26,9 @@ export function Select({
   invalid?: boolean;
   describedBy?: string;
   onBlur?: () => void;
+  /** Название поля для скринридера, если рядом нет <label> */
+  label?: string;
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -116,7 +121,7 @@ export function Select({
   }
 
   return (
-    <div className="sel" ref={root}>
+    <div className={compact ? "sel compact" : "sel"} ref={root}>
       <button
         id={id}
         type="button"
@@ -128,6 +133,7 @@ export function Select({
         aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
+        aria-label={label}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         onBlur={onBlur}
