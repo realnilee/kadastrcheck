@@ -30,6 +30,12 @@ OFFICE = {
 def temp_db(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
     monkeypatch.setattr(config, "BACKGROUND_JOBS", False)
+    # Тесты не зависят от локального .env: никакого настоящего бота, LLM — только подменённая в тесте
+    monkeypatch.setattr(config, "TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setattr(config, "TELEGRAM_BOT_USERNAME", "")
+    monkeypatch.setattr(config, "LLM_PROVIDER", "ollama")
+    monkeypatch.setattr(config, "OLLAMA_HOST", "http://127.0.0.1:9")  # закрытый порт: случайный вызов сразу падает
+    monkeypatch.setattr(config, "ALLOW_REGISTRATION", True)
     ratelimit.reset()
     db.init_db()
     yield
