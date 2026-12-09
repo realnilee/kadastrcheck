@@ -1,0 +1,70 @@
+# Записи для всех типов объектов. ЧЕРНОВИК, юристом не проверено.
+
+- id: common.egrn_missing
+  kind: pitfall
+  types: [private, commercial, investment]
+  when: {hasEgrn: false}
+  severity: bad
+  badge: Блокирует сделку
+  penalty: 0  # уже учтено в «Документах» (readiness.py), не штрафуем дважды
+  title: Нет актуальной выписки ЕГРН
+  text: Покупатель, банк и нотариус проверяют права и обременения по выписке ещё до задатка. Без неё сделка обычно не идёт дальше показа.
+  how: Закажите выписку из ЕГРН через Госуслуги или МФЦ. К моменту сделки она должна быть свежей, лучше не старше 30 дней.
+  source: Федеральный закон от 13.07.2015 № 218-ФЗ «О государственной регистрации недвижимости», ст. 62
+  legal: true
+  checked_at: 2026-12-07
+  legal_checked: false
+
+- id: common.egrn_ready
+  kind: advantage
+  types: [private, commercial, investment]
+  when: {hasEgrn: true}
+  title: Выписка ЕГРН готова
+  text: Покупатель может сразу проверить права и обременения, это ускоряет переход от показа к задатку.
+  public: Выписка ЕГРН доступна по запросу.
+  source: null
+  legal: false
+  checked_at: 2026-12-07
+  legal_checked: false
+
+- id: common.cadastral_missing
+  kind: pitfall
+  types: [private, commercial, investment]
+  when: {cadastral: {empty: true}}
+  severity: warn
+  badge: Влияет на доверие
+  title: Не указан кадастровый номер
+  text: По кадастровому номеру покупатель сам находит объект на публичной кадастровой карте и заказывает выписку. Без номера часть покупателей откладывает звонок.
+  how: Номер есть в выписке ЕГРН, договоре купли-продажи или свидетельстве о праве собственности.
+  source: Федеральный закон № 218-ФЗ «О государственной регистрации недвижимости», ст. 5
+  legal: false
+  checked_at: 2026-12-07
+  legal_checked: false
+
+- id: common.price_missing
+  kind: pitfall
+  types: [private, commercial, investment]
+  when: {price: {empty: true}}
+  severity: warn
+  badge: Влияет на заявки
+  title: Не указана цена
+  text: Без цены покупатель не понимает, подходит ли ему объект, и чаще уходит, чем пишет. Если цена обсуждается, укажите ориентир и пометку «торг».
+  how: Укажите цену. Для ориентира соберите 3–5 похожих объявлений в том же районе.
+  source: null
+  legal: false
+  checked_at: 2026-12-07
+  legal_checked: false
+
+- id: common.photos_few
+  kind: pitfall
+  types: [private, commercial, investment]
+  when: {photos: {lt: 8}}
+  severity: warn
+  badge: Влияет на заявки
+  title: Мало фотографий
+  text: Объявления с меньше чем 8 фото получают заметно меньше откликов. Покупатель хочет увидеть каждое помещение, вид из окна, вход и планировку.
+  how: Снимите объект при дневном свете, добавьте планировку и фото входа.
+  source: null
+  legal: false
+  checked_at: 2026-12-07
+  legal_checked: false
