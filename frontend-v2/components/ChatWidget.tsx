@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { apiAsk, apiLive } from "@/lib/api-client";
 import { logQuestion } from "@/lib/chatlog";
 import { T } from "@/lib/texts";
 import type { ChatQuick } from "@/lib/types";
@@ -12,10 +13,11 @@ interface Msg {
 }
 
 /**
- * Помощник по объекту. Пока нет ИИ: отвечает заготовленными ответами на готовые вопросы,
- * на свободный ввод честно говорит, что подключится позже. Выдуманных ответов нет.
+ * Помощник по объекту. Без бэкенда отвечает заготовленными ответами, на свободный ввод честно
+ * говорит, что подключится позже. С бэкендом вопрос уходит на сервер: там готовый ответ из фактов
+ * карточки или ответ ИИ, проверенный кодом (без выдуманных чисел и обещаний доходности).
  */
-export function ChatWidget({ greeting, quick }: { greeting: string; quick: ChatQuick[] }) {
+export function ChatWidget({ objectId, greeting, quick }: { objectId?: string; greeting: string; quick: ChatQuick[] }) {
   // Закрыт по умолчанию: открытый чат закрывает цену и форму заявки
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([{ from: "bot", text: greeting }]);
@@ -26,15 +28,29 @@ export function ChatWidget({ greeting, quick }: { greeting: string; quick: ChatQ
     if (box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [msgs, open]);
 
+  const [waiting, setWaiting] = useState(false);
+
   function ask(question: string, answer: string) {
+    if (apiLive && objectId) return askServer(question);
     logQuestion(question);
     setMsgs((m) => [...m, { from: "me", text: question }, { from: "bot", text: answer }]);
+  }
+
+  /** Вопрос на сервер; там же он попадёт в статистику «Вопросы из чата» у владельца. */
+  function askServer(question: string) {
+    setMsgs((m) => [...m, { from: "me", text: question }, { from: "bot", text: T.live.chatThinking }]);
+    setWaiting(true);
+    apiAsk(objectId as string, question)
+      .then((r) => r.answer)
+      .catch((x) => (x instanceof Error && x.message ? x.message : T.live.chatError))
+      .then((reply) => setMsgs((m) => [...m.slice(0, -1), { from: "bot", text: reply }]))
+      .finally(() => setWaiting(false));
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const q = text.trim();
-    if (!q) return;
+    if (!q || waiting) return;
     ask(q, c.fallback);
     setText("");
   }
@@ -55,7 +71,7 @@ export function ChatWidget({ greeting, quick }: { greeting: string; quick: ChatQ
         </div>
         <div className="quick">
           {quick.map((q) => (
-            <button key={q.question} type="button" onClick={() => ask(q.question, q.answer)}>
+            <button key={q.question} type="button" disabled={waiting} onClick={() => ask(q.question, q.answer)}>
               {q.question}
             </button>
           ))}

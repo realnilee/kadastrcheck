@@ -6,7 +6,7 @@
 
 Общие правила:
 - Формат JSON, кодировка UTF-8, поля в `camelCase`.
-- Ошибки: `{ "error": "код", "message": "текст для показа" }` и HTTP-статус. Ошибки проверки полей (422) дополнительно несут `"fields": { "ключ_поля": "текст" }` — ключи те же, что у полей мастера.
+- Ошибки: `{ "error": "код", "message": "текст для показа", "detail": "тот же текст" }` и HTTP-статус. `detail` — для совместимости с форматом старого `backend/`, его читает `frontend-v2/lib/api.ts`. Ошибки проверки полей (422) дополнительно несут `"fields": { "ключ_поля": "текст" }` — ключи те же, что у полей мастера.
 - Деньги: фронтенд получает готовую строку `priceLabel` для показа и число `price` там, где нужен расчёт.
 - Время — ISO 8601 с часовым поясом Москвы (`2026-12-07T14:20:00+03:00`). Готовые подписи (`whenLabel`) тоже отдаются, ими можно не пользоваться.
 - Юридические пункты отчёта несут `legalChecked: false`, пока их не проверил юрист (база знаний — черновик).
@@ -41,6 +41,8 @@ interface PropertyObject {
   lng?: number | null;    // [v0.2]
   createdAt?: string;     // [v0.2] ISO
   updatedAt?: string;     // [v0.2] ISO
+  values?: Record<string, string | boolean>;   // [v0.2] поля мастера — для правки и страницы объекта
+  photos?: string[];      // [v0.2] абсолютные ссылки на миниатюры (GET /api/photos/{id}), можно ставить в <img src>
 }
 
 interface Dashboard {
@@ -95,6 +97,7 @@ interface PublicListing {           // то, что видит покупате�
   chat: { greeting: string; quick: { question: string; answer: string }[] };
   lat?: number | null; lng?: number | null;   // [v0.2] для настоящей карты Leaflet
   disclaimer?: string;                        // [v0.2]
+  photos?: string[];                          // [v0.2] ссылки на фото объекта
 }
 
 interface LeadInput {               // тело заявки с публичной страницы
@@ -129,7 +132,10 @@ interface ObjectInput {             // тело POST /api/objects и PATCH /api/
   type: PropertyType;
   values: Record<string, FieldValue>;   // ключи — FieldDef.key из lib/wizard-config.ts
   step: number;                         // шаг мастера для «Продолжить»
-  status: "draft" | "review";           // draft — без проверки полей; review — все поля проверяются (422 с fields)
+  status: "draft" | "review" | "published";   // draft — без проверки полей; иначе все поля проверяются (422 с fields).
+                                              // published оставляет опубликованный объект опубликованным; новый публикуется только через /publish
+  photos?: string[];   // не передано — фото не меняются; иначе итоговый список по порядку: ссылки на уже
+                       // загруженные (из PropertyObject.photos) и новые миниатюры data:image/jpeg;base64,... (до 12, до 800 КБ)
 }
 interface ObjectForm extends ObjectInput { id: string; status: ObjectStatus }
 
@@ -153,9 +159,10 @@ interface ChatResponse { answer: string; answeredBy: "quick" | "llm" | "fallback
 | Метод и путь | Тело → ответ | Где используется |
 |---|---|---|
 | `POST /api/auth/login` | `{ email, password }` → `CurrentUser` + cookie; 401 `invalid_credentials` | вход |
-| `POST /api/auth/register` **[v0.2]** | `{ name, email, password (≥8), role?: "собственник" \| "агент" }` → 201 `CurrentUser` + cookie; 409 `email_taken` | регистрация собственника |
+| `POST /api/auth/register` **[v0.2]** | `{ name, email, password (≥8), role?: "собственник" \| "агент" }` → 201 `CurrentUser` + cookie; 409 `email_taken`. Вместо `name` принимается `display_name` | регистрация собственника |
 | `POST /api/auth/logout` **[v0.2]** | → 204 | выход |
 | `GET /api/me` 🔒 | `CurrentUser` | боковое меню, приветствие |
+| `GET /api/auth/me` 🔒 **[v0.2]** | `CurrentUser` + `display_name` — совместимость с форматом старого `backend/` | |
 | `GET /api/objects` 🔒 | `PropertyObject[]` (свежие сверху) | «Мои объекты» |
 | `POST /api/objects` 🔒 **[v0.2]** | `ObjectInput` → 201 `PropertyObject`; 422 с `fields` | мастер: «Сохранить черновик» / «Сохранить» |
 | `GET /api/objects/{id}` 🔒 | `PropertyObject` или 404 | шапка отчёта |
@@ -163,7 +170,9 @@ interface ChatResponse { answer: string; answeredBy: "quick" | "llm" | "fallback
 | `PATCH /api/objects/{id}` 🔒 **[v0.2]** | `ObjectInput` → `PropertyObject`. Опубликованный объект остаётся опубликованным | мастер: правка |
 | `POST /api/objects/{id}/publish` 🔒 **[v0.2]** | → `PropertyObject`; 422, если карточка с ошибками | кнопка «Опубликовать» (в интерфейсе пока нет) |
 | `POST /api/objects/{id}/unpublish` 🔒 **[v0.2]** | → `PropertyObject` (статус `review`) | «Снять с публикации» |
-| `DELETE /api/objects/{id}` 🔒 **[v0.2]** | → 204 (вместе с заявками объекта) | |
+| `DELETE /api/objects/{id}` 🔒 **[v0.2]** | → 204. Мягкое удаление: объект, его заявки и страница скрыты | удаление |
+| `POST /api/objects/{id}/restore` 🔒 **[v0.2]** | → `PropertyObject` | кнопка «Отменить» после удаления |
+| `GET /api/photos/{id}` **[v0.2]** | картинка (без входа, ссылка неугадываемая) | `<img src>` |
 | `GET /api/objects/{id}/report` 🔒 | `Report` (есть всегда) | «Отчёт» |
 | `POST /api/objects/{id}/report/regenerate` 🔒 **[v0.2]** | → `Report` с `aiStatus: "pending"` | «Написать другой вариант» |
 | `GET /api/dashboard?period=7d\|30d\|3m` 🔒 | `Dashboard` | карточки, столбцы, источники |
@@ -190,7 +199,13 @@ interface ChatResponse { answer: string; answeredBy: "quick" | "llm" | "fallback
 
 Для готовых кнопок можно не ходить на сервер (ответы уже в `chat.quick`), но тогда вопрос не попадёт в статистику «Вопросы из чата». Рекомендация: отправлять и их.
 
-## Подключение фронтенда (памятка)
+## Подключение фронтенда (сделано, 2026-12-09)
+
+`frontend-v2` работает с бэкендом, если задана `NEXT_PUBLIC_API_BASE_URL=http://localhost:8001` (так его запускает `start-all.ps1`); без переменной — на моках, как раньше. Через API идут все экраны: вход и регистрация, мастер с фото, правка, удаление с отменой, отчёт (сам обновляется, пока ИИ пишет тексты), публикация, публичная страница со счётчиком просмотров, чат, заявки и статусы, Telegram. Сквозная проверка: `frontend-v2/tests/e2e/backend.spec.ts`.
+
+Ниже — исходная памятка, по которой это сделано.
+
+### Памятка
 
 - **Прокси в Next** (рекомендуется): в `frontend-v2/next.config.ts`
   `async rewrites() { return [{ source: "/api/:path*", destination: "http://localhost:8001/api/:path*" }] }` —

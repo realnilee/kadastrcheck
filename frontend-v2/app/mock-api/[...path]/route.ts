@@ -19,6 +19,8 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
   const [, a, b, c, d] = parts;
   const m = req.method;
 
+  // Профиль целиком, как отдаёт backend-v2 (GET /api/me)
+  if (a === "me" && m === "GET") return NextResponse.json({ ...mockUser, email: "anna@example.com" });
   if (a === "auth") {
     if (b === "me" && m === "GET") return NextResponse.json({ email: "anna@example.com", display_name: mockUser.name });
     if (b === "login" && m === "POST") {

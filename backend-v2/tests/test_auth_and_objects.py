@@ -1,3 +1,5 @@
+import base64
+
 from fastapi.testclient import TestClient
 
 from app import main
@@ -7,8 +9,9 @@ from conftest import OFFICE, create_object, publish, register
 def test_error_format_and_401(client):
     res = client.get("/api/objects")
     assert res.status_code == 401
-    assert set(res.json()) == {"error", "message"}
-    assert res.json()["error"] == "unauthorized"
+    body = res.json()
+    assert set(body) == {"error", "message", "detail"}
+    assert body["error"] == "unauthorized" and body["detail"] == body["message"]
 
 
 def test_register_login_me_logout(client):
@@ -93,10 +96,19 @@ def test_other_user_cannot_touch_objects(client):
     assert client.get(f"/api/objects/{obj['id']}").status_code == 200
 
 
-def test_delete(owner):
+def test_soft_delete_and_restore(owner):
     obj = create_object(owner)
+    publish(owner, obj["id"])
+    owner.post(f"/api/public/objects/{obj['id']}/leads",
+               json={"name": "Игорь", "contact": "@igor_m", "role": "Покупатель", "consent": True})
     assert owner.delete(f"/api/objects/{obj['id']}").status_code == 204
     assert owner.get(f"/api/objects/{obj['id']}").status_code == 404
+    assert owner.get(f"/api/public/objects/{obj['id']}").status_code == 404
+    assert owner.get("/api/objects").json() == [] and owner.get("/api/leads").json() == []
+    restored = owner.post(f"/api/objects/{obj['id']}/restore")
+    assert restored.status_code == 200 and restored.json()["status"] == "published"
+    assert len(owner.get("/api/leads").json()) == 1
+    assert owner.post(f"/api/objects/{obj['id']}/restore").status_code == 404
 
 
 def test_report_shape(owner):
@@ -121,3 +133,54 @@ def test_report_shape(owner):
 def test_meta_fields(client):
     fields = client.get("/api/meta/fields").json()
     assert {f["key"] for f in fields} >= {"address", "area", "price", "hasEgrn", "management"}
+
+
+def test_compat_with_frontend_v2_conventions(client):
+    """frontend-v2/lib/api-client.ts шлёт display_name и читает /api/auth/me — как у старого backend/."""
+    res = client.post("/api/auth/register", json={"display_name": "Анна Петрова", "email": "a@example.com", "password": "password123"})
+    assert res.status_code == 201 and res.json()["name"] == "Анна Петрова"
+    me = client.get("/api/auth/me").json()
+    assert me["display_name"] == "Анна Петрова" and me["firstName"] == "Анна" and me["email"] == "a@example.com"
+    obj = create_object(client)
+    assert obj["values"]["address"] == OFFICE["address"] and obj["photos"] == []
+
+
+def test_new_object_cannot_skip_publish(owner):
+    obj = create_object(owner, status="published")
+    assert obj["status"] == "review"
+
+
+JPEG = "data:image/jpeg;base64," + base64.b64encode(bytes([0xFF, 0xD8, 0xFF, 0xE0]) + b"fake-jpeg-body").decode()
+
+
+def test_photos_upload_reorder_and_public(owner):
+    res = owner.post("/api/objects", json={"type": "commercial", "values": OFFICE, "status": "review", "photos": [JPEG, JPEG]})
+    obj = res.json()
+    assert len(obj["photos"]) == 2 and obj["photos"][0].startswith("http://localhost:8001/api/photos/")
+    path = obj["photos"][0].split("8001")[1]
+    img = owner.get(path)
+    assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg"
+
+    # оставить второе, убрать первое, добавить новое
+    res = owner.patch(f"/api/objects/{obj['id']}", json={
+        "type": "commercial", "values": OFFICE, "status": "review", "photos": [obj["photos"][1], JPEG],
+    })
+    photos = res.json()["photos"]
+    assert len(photos) == 2 and photos[0] == obj["photos"][1]
+    assert owner.get(path).status_code == 404
+
+    # без поля photos фото не трогаются
+    res = owner.patch(f"/api/objects/{obj['id']}", json={"type": "commercial", "values": OFFICE, "status": "review"})
+    assert res.json()["photos"] == photos
+
+    publish(owner, obj["id"])
+    assert owner.get(f"/api/public/objects/{obj['id']}").json()["photos"] == photos
+
+
+def test_photos_reject_non_images(owner):
+    fake = "data:image/jpeg;base64," + base64.b64encode(b"<script>alert(1)</script>").decode()
+    res = owner.post("/api/objects", json={"type": "commercial", "values": OFFICE, "status": "review", "photos": [fake]})
+    assert res.status_code == 422 and "photos" in res.json()["fields"]
+    assert owner.get("/api/objects").json() == []  # объект не создан наполовину
+    res = owner.post("/api/objects", json={"type": "commercial", "values": OFFICE, "photos": ["javascript:alert(1)"]})
+    assert res.status_code == 422

@@ -4,6 +4,7 @@ import { TopTools } from "@/components/TopTools";
 import { Fragment } from "react";
 import { IsoScene } from "@/components/IsoScene";
 import { Meter } from "@/components/Meter";
+import { ReportLiveStatus } from "@/components/ReportLiveStatus";
 import { ReportTexts } from "@/components/ReportTexts";
 import type { CssVars } from "@/lib/css";
 import { statusChip, statusLabels, T, typeChip, typeLabels } from "@/lib/texts";
@@ -55,6 +56,8 @@ export function ReportView({ object, report }: { object: PropertyObject; report:
           </Fragment>
         ))}
       </div>
+
+      <ReportLiveStatus report={report} />
 
       <div className="card">
         <div className="head">
@@ -133,7 +136,7 @@ export function ReportView({ object, report }: { object: PropertyObject; report:
 
           <div className="card">
             <h2>{r.texts}</h2>
-            <ReportTexts texts={report.texts} />
+            <ReportTexts texts={report.texts} objectId={object.id} aiStatus={report.aiStatus} />
           </div>
         </div>
 
@@ -177,7 +180,15 @@ export function ReportView({ object, report }: { object: PropertyObject; report:
           </div>
           <div className="card" style={{ background: "var(--warn-soft)", borderColor: "transparent" }}>
             <p className="small" style={{ margin: 0 }}>
-              <b>{r.disclaimerBold}</b> {r.disclaimer}
+              {report.disclaimer ? (
+                <>
+                  <b>{report.disclaimer.split(". ")[0]}.</b> {report.disclaimer.split(". ").slice(1).join(". ")}
+                </>
+              ) : (
+                <>
+                  <b>{r.disclaimerBold}</b> {r.disclaimer}
+                </>
+              )}
             </p>
           </div>
         </aside>

@@ -1,7 +1,7 @@
 import { AuthGate } from "@/components/AuthGate";
 import { CommandPalette } from "@/components/CommandPalette";
 import { Sidebar } from "@/components/Sidebar";
-import { getCurrentUser, getDashboard, getLeads, getObjects, getPublicPageIds } from "@/lib/api";
+import { getCurrentUser, getDashboard, getLeads, getObjects, getPublicPageIds, isLive } from "@/lib/api";
 import { CabinetProvider } from "@/lib/cabinet";
 import { T } from "@/lib/texts";
 
@@ -27,7 +27,7 @@ export default async function CabinetLayout({ children }: { children: React.Reac
         </div>
         <CommandPalette />
       </AuthGate>
-      <div className="note">{T.mockNote}</div>
+      {isLive ? null : <div className="note">{T.mockNote}</div>}
     </CabinetProvider>
   );
 }

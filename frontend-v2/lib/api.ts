@@ -3,9 +3,10 @@
  *
  * Если задана NEXT_PUBLIC_API_BASE_URL (та же переменная, что у фронтенда Коли), данные идут из API по
  * docs/API_CONTRACT.md. Без неё работают моки (lib/mocks.ts), как раньше. Сессия: httpOnly cookie бэкенда,
- * серверные запросы пересылают её из запроса браузера. Ошибки бэкенда приходят как {"detail": "..."}.
+ * серверные запросы пересылают её из запроса браузера. Ошибки бэкенда приходят как {"error", "message", "detail"}; читаем detail.
  */
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { mockChatQuestions, mockDashboard, mockLeads, mockListings, mockObjects, mockReports, mockUser } from "./mocks";
 import type { ChatQuestion, CurrentUser, Dashboard, LeadRow, PropertyObject, PublicListing, Report } from "./types";
 
@@ -41,6 +42,8 @@ async function get<T>(path: string): Promise<T | null> {
     throw new ApiError(0, "Не удалось связаться с сервером. Проверьте, что бэкенд запущен.");
   }
   if (res.status === 404) return null;
+  // Сессия истекла или cookie нет: на экран входа (redirect бросает исключение и прерывает рендер)
+  if (res.status === 401) redirect("/?expired=1");
   if (!res.ok) throw new ApiError(res.status, await detailOf(res));
   return (await res.json()) as T;
 }
@@ -53,16 +56,8 @@ async function need<T>(path: string): Promise<T> {
 
 export async function getCurrentUser(): Promise<CurrentUser> {
   if (!isLive) return mockUser;
-  // Бэкенд Коли отдаёт {email, display_name}; роль и тариф пока подставляем (в API их нет)
-  const me = await need<{ email: string; display_name: string }>("/api/auth/me");
-  const parts = me.display_name.trim().split(/\s+/);
-  return {
-    name: me.display_name,
-    firstName: parts[0],
-    initials: parts.map((p) => p[0]).slice(0, 2).join("").toUpperCase(),
-    role: mockUser.role,
-    plan: mockUser.plan,
-  };
+  // backend-v2 отдаёт профиль целиком: имя, инициалы, роль, тариф
+  return need<CurrentUser>("/api/me");
 }
 
 export async function getObjects(): Promise<PropertyObject[]> {
@@ -87,10 +82,10 @@ export async function getPublicListing(id: string): Promise<PublicListing | null
   return isLive ? get<PublicListing>(`/api/public/objects/${encodeURIComponent(id)}`) : (mockListings[id] ?? null);
 }
 
-/** id объектов, у которых есть публичная страница. В API отдельного списка нет: считаем опубликованные и проверенные. */
+/** id объектов, у которых есть публичная страница: на бэкенде она открыта только у опубликованных. */
 export async function getPublicPageIds(): Promise<string[]> {
   if (!isLive) return Object.keys(mockListings);
-  return (await getObjects()).filter((o) => o.status !== "draft").map((o) => o.id);
+  return (await getObjects()).filter((o) => o.status === "published").map((o) => o.id);
 }
 
 export async function getLeads(): Promise<LeadRow[]> {

@@ -29,8 +29,8 @@ export interface PropertyObject {
   /** Значения полей мастера: нужны, чтобы править объект и строить отчёт и страницу */
   values?: Values;
   /** Координаты для карты; бэкенд отдаёт их после геокодинга адреса (в демо ориентировочные) */
-  lat?: number;
-  lng?: number;
+  lat?: number | null;
+  lng?: number | null;
   /** Миниатюры загруженных фото (пока лежат в браузере) */
   photos?: string[];
 }
@@ -118,6 +118,11 @@ export interface Report {
   texts: ReportText[];
   scoreBreakdown: ReportScoreItem[];
   location: { walkability: string; floatTitle: string; floatSub: string; pills: string[] };
+  /** [v0.2] Состояние фоновых частей отчёта: пока pending, экран сам обновляется */
+  aiStatus?: "none" | "pending" | "ready" | "failed";
+  locationStatus?: "none" | "pending" | "ok" | "not_found" | "failed";
+  readiness?: number;
+  disclaimer?: string;
 }
 
 /* Публичная страница объекта и заявки (см. API_CONTRACT.md) */
@@ -150,6 +155,10 @@ export interface PublicListing {
   pricePerUnit: string;
   pins: MapPoint[];
   chat: { greeting: string; quick: ChatQuick[] };
+  /** [v0.2] Ссылки на фото с бэкенда и координаты для карты */
+  photos?: string[];
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export type LeadRole = "Покупатель" | "Инвестор" | "Агент";
@@ -184,4 +193,19 @@ export interface LeadRow {
 export interface ChatQuestion {
   text: string;
   count: number;
+}
+
+/* [v0.2] Telegram и чат (см. API_CONTRACT.md) */
+
+export interface TelegramStatus {
+  botConfigured: boolean;
+  connected: boolean;
+  botUsername: string | null;
+  tgUsername: string | null;
+  linkedAt: string | null;
+}
+
+export interface ChatAnswer {
+  answer: string;
+  answeredBy: "quick" | "llm" | "fallback";
 }

@@ -57,3 +57,12 @@ async def logout(response: Response):
 @router.get("/me", response_model=schemas.CurrentUser)
 async def me(user: dict = Depends(auth.get_current_user)):
     return current_user_out(user)
+
+
+@router.get("/auth/me")
+async def me_compat(user: dict = Depends(auth.get_current_user)):
+    """Тот же профиль плюс display_name — в формате старого backend/, под который написан
+    первый вариант frontend-v2/lib/api.ts. Новый код пусть читает GET /api/me."""
+    out = current_user_out(user).model_dump(by_alias=True)
+    out["display_name"] = out["name"]
+    return out

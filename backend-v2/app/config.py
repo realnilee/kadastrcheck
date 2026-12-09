@@ -26,6 +26,8 @@ ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-4-5-20251001")
 # --- Веб ---
 # frontend-v2 по умолчанию запускается на 3001, чтобы не конфликтовать со старым frontend/ (3000).
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:3001").rstrip("/")
+# Адрес самого API снаружи: из него строятся ссылки на фото (img src на страницах фронтенда).
+API_PUBLIC_URL = os.getenv("API_PUBLIC_URL", "http://localhost:8001").rstrip("/")
 # Адрес, по которому покупатель открывает публичную страницу — нужен для ссылок в Telegram.
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", FRONTEND_ORIGIN).rstrip("/")
 
@@ -49,5 +51,5 @@ BACKGROUND_JOBS = _bool("BACKGROUND_JOBS", True)
 # Радиус, в котором собираем окружение объекта (OSM).
 LOCATION_RADIUS_M = int(os.getenv("LOCATION_RADIUS_M", "1000"))
 
-DB_PATH = BASE_DIR / "kadastrio.db"
+DB_PATH = Path(os.getenv("KADASTRIO_DB") or BASE_DIR / "kadastrio.db")  # своя база для e2e-проверок
 KNOWLEDGE_DIR = Path(__file__).resolve().parent / "knowledge"

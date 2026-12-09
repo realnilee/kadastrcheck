@@ -54,14 +54,22 @@ if ($Only -in @("all", "old")) {
 
 if ($Only -in @("all", "new")) {
     Initialize-Backend "$root\backend-v2"
+    if (-not (Test-Path "$root\backend-v2\kadastrio.db")) {
+        # Первый запуск: демо-аккаунт и объекты. Окружение и тексты ИИ сервер досчитает сам после старта.
+        Write-Host "[backend-v2] заливаю демо-данные..." -ForegroundColor Cyan
+        Push-Location "$root\backend-v2"
+        try { & ".\.venv\Scripts\python.exe" seed_demo.py --offline } finally { Pop-Location }
+    }
     Initialize-Frontend "$root\frontend-v2"
     Start-Part "КадастрИО API :8001" "$root\backend-v2" ".\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8001"
-    Start-Part "КадастрИО UI :3001" "$root\frontend-v2" "npm run dev -- -p 3001"
+    # frontend-v2 в живом режиме: данные из backend-v2 (без этой переменной он работает на моках)
+    Start-Part "КадастрИО UI :3001" "$root\frontend-v2" "`$env:NEXT_PUBLIC_API_BASE_URL = 'http://localhost:8001'; npm run dev -- -p 3001"
 }
 
 Write-Host ""
 if ($Only -in @("all", "old")) { Write-Host "kadastrcheck (подбор локации):  http://localhost:3000   API http://localhost:8000/health" }
 if ($Only -in @("all", "new")) {
     Write-Host "КадастрИО (продажа объектов):   http://localhost:3001   API http://localhost:8001/docs"
-    Write-Host "Демо-данные для КадастрИО:      cd backend-v2; .\.venv\Scripts\python.exe seed_demo.py  (вход demo@kadastrio.ru / 12345678)"
+    Write-Host "Вход в КадастрИО (демо):         demo@kadastrio.ru / 12345678"
+    Write-Host "Без бэкенда, на моках:            cd frontend-v2; npm run dev"
 }

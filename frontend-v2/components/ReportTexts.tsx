@@ -1,13 +1,18 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { apiLive, apiRegenerateTexts } from "@/lib/api-client";
 import { T } from "@/lib/texts";
-import type { ReportText } from "@/lib/types";
+import { toast } from "@/lib/toast";
+import type { Report, ReportText } from "@/lib/types";
 
 const r = T.report;
 
-/** Вкладки с готовыми текстами и копирование. Генерация другого варианта появится вместе с ИИ. */
-export function ReportTexts({ texts }: { texts: ReportText[] }) {
+/** Вкладки с готовыми текстами и копирование. С бэкендом можно попросить ИИ написать другой вариант. */
+export function ReportTexts({ texts, objectId, aiStatus }: { texts: ReportText[]; objectId?: string; aiStatus?: Report["aiStatus"] }) {
+  const router = useRouter();
+  const [asking, setAsking] = useState(false);
   const [active, setActive] = useState(texts[0]?.key);
   const [copied, setCopied] = useState(false);
   const current = texts.find((t) => t.key === active) ?? texts[0];
@@ -46,9 +51,29 @@ export function ReportTexts({ texts }: { texts: ReportText[] }) {
         <button type="button" className="btn sm" onClick={copy}>
           {copied ? r.copied : r.copy}
         </button>
-        <button type="button" className="btn sm" disabled title={r.anotherHint} style={{ opacity: 0.5, cursor: "not-allowed" }}>
-          {r.another}
-        </button>
+        {apiLive && objectId ? (
+          <button
+            type="button"
+            className="btn sm"
+            disabled={asking || aiStatus === "pending"}
+            onClick={() => {
+              setAsking(true);
+              apiRegenerateTexts(objectId)
+                .then(() => {
+                  toast(T.live.regenerating);
+                  router.refresh();
+                })
+                .catch((x) => toast(x instanceof Error ? x.message : T.ux.register.failed, { tone: "info" }))
+                .finally(() => setAsking(false));
+            }}
+          >
+            {aiStatus === "pending" ? T.live.regenerating : r.another}
+          </button>
+        ) : (
+          <button type="button" className="btn sm" disabled title={r.anotherHint} style={{ opacity: 0.5, cursor: "not-allowed" }}>
+            {r.another}
+          </button>
+        )}
       </div>
       <p className="src">{r.textsNote}</p>
     </>

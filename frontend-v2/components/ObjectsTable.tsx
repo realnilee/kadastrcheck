@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { Meter } from "@/components/Meter";
 import { useObjects } from "@/lib/cabinet";
+import { apiDeleteObject, apiLive, apiRestoreObject } from "@/lib/api-client";
 import { removeObject, restoreObject } from "@/lib/storage";
 import { readinessLabels, statusChip, statusLabels, T, typeChip, typeLabels } from "@/lib/texts";
 import { toast } from "@/lib/toast";
@@ -13,14 +15,28 @@ const t = T.objects.table;
 const u = T.ux.objects;
 
 /** Удаление без подтверждающего окна: сообщение с кнопкой «Отменить» безопаснее и быстрее. */
-export function deleteWithUndo(id: string): void {
-  removeObject(id);
-  toast(T.ux.toast.deleted, { action: { label: T.ux.toast.undo, run: () => restoreObject(id) } });
+export function deleteWithUndo(id: string, refresh?: () => void): void {
+  if (!apiLive) {
+    removeObject(id);
+    toast(T.ux.toast.deleted, { action: { label: T.ux.toast.undo, run: () => restoreObject(id) } });
+    return;
+  }
+  // С бэкендом удаление мягкое: «Отменить» возвращает объект через /restore
+  const fail = (x: unknown) => toast(x instanceof Error ? x.message : T.ux.register.failed, { tone: "info" });
+  apiDeleteObject(id)
+    .then(() => {
+      refresh?.();
+      toast(T.ux.toast.deleted, {
+        action: { label: T.ux.toast.undo, run: () => void apiRestoreObject(id).then(() => refresh?.(), fail) },
+      });
+    })
+    .catch(fail);
 }
 
 /** Таблица объектов: добавленные в мастере, затем демо; с учётом правок и удалений. */
 export function ObjectsTable() {
   const rows = useObjects();
+  const router = useRouter();
 
   if (rows.length === 0) {
     return (
@@ -91,7 +107,7 @@ export function ObjectsTable() {
                     <Icon name="edit" />
                   </Link>
                 ) : null}
-                <button type="button" className="ib sm" aria-label={`${u.removeAria}: ${o.shortTitle}`} title={u.remove} onClick={() => deleteWithUndo(o.id)}>
+                <button type="button" className="ib sm" aria-label={`${u.removeAria}: ${o.shortTitle}`} title={u.remove} onClick={() => deleteWithUndo(o.id, router.refresh)}>
                   <Icon name="trash" />
                 </button>
               </div>

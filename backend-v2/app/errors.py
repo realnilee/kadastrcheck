@@ -1,4 +1,4 @@
-"""Единый формат ошибок из API_CONTRACT.md: { "error": "код", "message": "текст для показа" }.
+"""Единый формат ошибок из API_CONTRACT.md: { "error": "код", "message": "текст для показа", "detail": тот же текст }.
 Для ошибок проверки полей добавляется "fields": { ключ_поля: текст }."""
 
 from fastapi import FastAPI, Request
@@ -16,7 +16,8 @@ class ApiError(Exception):
 
 
 def _body(code: str, message: str, fields: dict[str, str] | None = None) -> dict:
-    body = {"error": code, "message": message}
+    # detail дублирует message: фронтенд (lib/api.ts) читает ошибки в формате старого backend/ — {"detail": "..."}
+    body = {"error": code, "message": message, "detail": message}
     if fields:
         body["fields"] = fields
     return body

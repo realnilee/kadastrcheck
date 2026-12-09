@@ -40,9 +40,21 @@ CREATE TABLE IF NOT EXISTS objects (
     ai_input_hash TEXT,
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
-    published_at REAL
+    published_at REAL,
+    -- мягкое удаление: во фронтенде у удаления есть кнопка «Отменить» (POST /restore)
+    deleted_at REAL
 );
 CREATE INDEX IF NOT EXISTS idx_objects_user ON objects(user_id);
+
+CREATE TABLE IF NOT EXISTS object_photos (
+    id TEXT PRIMARY KEY,
+    object_id TEXT NOT NULL REFERENCES objects(id),
+    position INTEGER NOT NULL,
+    mime TEXT NOT NULL,
+    data BLOB NOT NULL,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_photos_object ON object_photos(object_id);
 
 CREATE TABLE IF NOT EXISTS leads (
     id TEXT PRIMARY KEY,
@@ -102,6 +114,10 @@ def connect():
 def init_db() -> None:
     with connect() as conn:
         conn.execute("PRAGMA journal_mode=WAL")
+        # Столбцы, добавленные после первой версии: старые базы дополняем, а не пересоздаём.
+        existing = {r[1] for r in conn.execute("PRAGMA table_info(objects)")}
+        if existing and "deleted_at" not in existing:
+            conn.execute("ALTER TABLE objects ADD COLUMN deleted_at REAL")
         conn.executescript(_SCHEMA)
 
 
@@ -195,27 +211,47 @@ def set_object_status(obj_id: str, user_id: int, status: str) -> bool:
 
 
 def delete_object(obj_id: str, user_id: int) -> bool:
+    """Мягкое удаление: объект пропадает отовсюду (кабинет, публичная страница, заявки),
+    но его можно вернуть через restore_object. Окончательно — purge_object."""
+    cur = execute(
+        "UPDATE objects SET deleted_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
+        (time.time(), obj_id, user_id),
+    )
+    return cur.rowcount > 0
+
+
+def restore_object(obj_id: str, user_id: int) -> bool:
+    cur = execute(
+        "UPDATE objects SET deleted_at = NULL WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL",
+        (obj_id, user_id),
+    )
+    return cur.rowcount > 0
+
+
+def purge_object(obj_id: str, user_id: int) -> bool:
     with connect() as conn:
         owned = conn.execute("SELECT 1 FROM objects WHERE id = ? AND user_id = ?", (obj_id, user_id)).fetchone()
         if not owned:
             return False
-        for table in ("leads", "object_views", "chat_messages"):
+        for table in ("leads", "object_views", "chat_messages", "object_photos"):
             conn.execute(f"DELETE FROM {table} WHERE object_id = ?", (obj_id,))
         conn.execute("DELETE FROM objects WHERE id = ? AND user_id = ?", (obj_id, user_id))
     return True
 
 
 def get_object(obj_id: str, user_id: int) -> dict | None:
-    return _decode_object(query_one("SELECT * FROM objects WHERE id = ? AND user_id = ?", (obj_id, user_id)))
+    return _decode_object(query_one(
+        "SELECT * FROM objects WHERE id = ? AND user_id = ? AND deleted_at IS NULL", (obj_id, user_id)
+    ))
 
 
 def get_object_any_owner(obj_id: str) -> dict | None:
     """Без фильтра по владельцу — только для публичной страницы и фоновых задач."""
-    return _decode_object(query_one("SELECT * FROM objects WHERE id = ?", (obj_id,)))
+    return _decode_object(query_one("SELECT * FROM objects WHERE id = ? AND deleted_at IS NULL", (obj_id,)))
 
 
 def list_objects(user_id: int) -> list[dict]:
-    rows = query("SELECT * FROM objects WHERE user_id = ? ORDER BY updated_at DESC", (user_id,))
+    rows = query("SELECT * FROM objects WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC", (user_id,))
     return [_decode_object(r) for r in rows]
 
 
@@ -247,12 +283,13 @@ def set_ai_status(obj_id: str, status: str) -> None:
 
 
 def objects_with_stuck_jobs() -> list[str]:
-    """Объекты, у которых фоновая задача была прервана перезапуском сервера (uvicorn --reload
-    перезапускается при каждой правке кода). Без этого статус 'pending' висел бы вечно —
-    ровно такая грабля была в старом backend/ со сравнениями точек."""
+    """Объекты, которые нужно досчитать при старте: задача прервана перезапуском (uvicorn --reload
+    перезапускается при каждой правке кода — без этого 'pending' висел бы вечно, ровно такая грабля
+    была в старом backend/ со сравнениями точек), не удалась (сеть, Overpass) или ещё не запускалась
+    (например, демо-данные залиты с --offline)."""
     rows = query(
-        "SELECT id FROM objects WHERE status != 'draft' AND (location_status IN ('pending', 'failed') "
-        "OR ai_status IN ('pending', 'failed'))"
+        "SELECT id FROM objects WHERE status != 'draft' AND deleted_at IS NULL AND (location_status IN ('none', 'pending', 'failed') "
+        "OR ai_status IN ('none', 'pending', 'failed'))"
     )
     return [r["id"] for r in rows]
 
@@ -274,7 +311,7 @@ def create_lead(object_id: str, *, name: str, contact: str, role: str, source: s
 def list_leads(user_id: int) -> list[dict]:
     return query(
         """SELECT l.* FROM leads l JOIN objects o ON o.id = l.object_id
-           WHERE o.user_id = ? ORDER BY l.created_at DESC""",
+           WHERE o.user_id = ? AND o.deleted_at IS NULL ORDER BY l.created_at DESC""",
         (user_id,),
     )
 
@@ -282,7 +319,7 @@ def list_leads(user_id: int) -> list[dict]:
 def update_lead_status(lead_id: str, user_id: int, status: str) -> dict | None:
     cur = execute(
         """UPDATE leads SET status = ? WHERE id = ?
-           AND object_id IN (SELECT id FROM objects WHERE user_id = ?)""",
+           AND object_id IN (SELECT id FROM objects WHERE user_id = ? AND deleted_at IS NULL)""",
         (status, lead_id, user_id),
     )
     if cur.rowcount == 0:
@@ -293,7 +330,7 @@ def update_lead_status(lead_id: str, user_id: int, status: str) -> dict | None:
 def lead_counts_by_object(user_id: int) -> dict[str, int]:
     rows = query(
         """SELECT l.object_id, COUNT(*) AS n FROM leads l JOIN objects o ON o.id = l.object_id
-           WHERE o.user_id = ? GROUP BY l.object_id""",
+           WHERE o.user_id = ? AND o.deleted_at IS NULL GROUP BY l.object_id""",
         (user_id,),
     )
     return {r["object_id"]: r["n"] for r in rows}
@@ -309,7 +346,7 @@ def add_view(object_id: str) -> None:
 def count_views(user_id: int, since: float, until: float) -> int:
     row = query_one(
         """SELECT COUNT(*) AS n FROM object_views v JOIN objects o ON o.id = v.object_id
-           WHERE o.user_id = ? AND v.created_at >= ? AND v.created_at < ?""",
+           WHERE o.user_id = ? AND o.deleted_at IS NULL AND v.created_at >= ? AND v.created_at < ?""",
         (user_id, since, until),
     )
     return row["n"] if row else 0
@@ -325,7 +362,7 @@ def add_chat_message(object_id: str, question: str, normalized: str, answered_by
 def top_chat_questions(user_id: int, limit: int = 5) -> list[dict]:
     return query(
         """SELECT normalized, MIN(question) AS text, COUNT(*) AS n FROM chat_messages c
-           JOIN objects o ON o.id = c.object_id WHERE o.user_id = ?
+           JOIN objects o ON o.id = c.object_id WHERE o.user_id = ? AND o.deleted_at IS NULL
            GROUP BY normalized ORDER BY n DESC, MAX(c.created_at) DESC LIMIT ?""",
         (user_id, limit),
     )
@@ -366,7 +403,7 @@ def delete_telegram_link(user_id: int) -> None:
 def get_object_owner_chat(object_id: str) -> int | None:
     row = query_one(
         """SELECT t.chat_id FROM telegram_links t JOIN objects o ON o.user_id = t.user_id
-           WHERE o.id = ? AND t.chat_id IS NOT NULL""",
+           WHERE o.id = ? AND o.deleted_at IS NULL AND t.chat_id IS NOT NULL""",
         (object_id,),
     )
     return row["chat_id"] if row else None
@@ -374,3 +411,36 @@ def get_object_owner_chat(object_id: str) -> int | None:
 
 def as_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
+
+
+# --- photos ---
+
+
+def list_photos(object_id: str) -> list[dict]:
+    return query("SELECT id, position FROM object_photos WHERE object_id = ? ORDER BY position", (object_id,))
+
+
+def replace_photos(object_id: str, keep_ids: list[str], new_photos: list[tuple[str, bytes]]) -> None:
+    """Итоговый порядок: сначала оставленные (в порядке keep_ids), затем новые. Остальные удаляются."""
+    with connect() as conn:
+        placeholders = ",".join("?" * len(keep_ids)) or "''"
+        conn.execute(
+            f"DELETE FROM object_photos WHERE object_id = ? AND id NOT IN ({placeholders})", (object_id, *keep_ids)
+        )
+        for pos, pid in enumerate(keep_ids):
+            conn.execute("UPDATE object_photos SET position = ? WHERE id = ? AND object_id = ?", (pos, pid, object_id))
+        now = time.time()
+        for i, (mime, data) in enumerate(new_photos):
+            conn.execute(
+                "INSERT INTO object_photos (id, object_id, position, mime, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (new_id("p") + secrets.token_hex(4), object_id, len(keep_ids) + i, mime, data, now),
+            )
+
+
+def get_photo(photo_id: str) -> dict | None:
+    """Фото видно, только пока объект не удалён (сама ссылка неугадываемая)."""
+    return query_one(
+        """SELECT p.mime, p.data FROM object_photos p JOIN objects o ON o.id = p.object_id
+           WHERE p.id = ? AND o.deleted_at IS NULL""",
+        (photo_id,),
+    )

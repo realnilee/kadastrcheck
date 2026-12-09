@@ -8,6 +8,7 @@ import { PhotoPicker } from "@/components/PhotoPicker";
 import { Select } from "@/components/Select";
 import Link from "next/link";
 import type { CssVars } from "@/lib/css";
+import { apiCreateObject, apiLive, apiUpdateObject, ClientApiError } from "@/lib/api-client";
 import { newObjectId, saveObject, useHydrated, useStoredObjects, type StoredObject } from "@/lib/storage";
 import { T, typeLabels } from "@/lib/texts";
 import { toast } from "@/lib/toast";
@@ -37,8 +38,8 @@ export function Wizard({ draftId, editId, seed }: { draftId?: string; editId?: s
   if (!hydrated) return <div className="card mut">{w.loading}</div>;
   const id = editId ?? draftId;
   const saved = id ? stored.find((o) => o.id === id && !o.deleted) : undefined;
-  // Изменённая копия в браузере важнее исходных демо-данных
-  const base = saved ?? (editId ? (seed ?? undefined) : undefined);
+  // Изменённая копия в браузере важнее исходных демо-данных; с бэкендом объект приходит с сервера (seed)
+  const base = saved ?? (seed && seed.id === id ? seed : undefined);
   if (editId && !base) {
     return (
       <div className="card" style={{ maxWidth: 640 }}>
@@ -185,6 +186,7 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
   const [photos, setPhotos] = useState<string[]>(draft?.photos ?? []);
   const [step, setStep] = useState(editing ? 1 : (draft?.step ?? 0));
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   /** Поля, ошибки которых уже можно показывать: покинутые или проверенные кнопкой «Дальше» */
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
@@ -224,10 +226,31 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
         }
       }
     }
-    const id = draft?.id ?? newObjectId();
-    saveObject({ id, type, values, photos, step, status: editing ? (draft?.status ?? "review") : status, updatedAt: Date.now() });
-    toast(editing ? T.ux.toast.edited : status === "draft" ? T.ux.toast.draftSaved : T.ux.toast.saved);
-    router.push(editing ? `/objects/${id}` : "/objects");
+    const nextStatus = editing ? (draft?.status ?? "review") : status;
+    const done = (id: string) => {
+      toast(editing ? T.ux.toast.edited : status === "draft" ? T.ux.toast.draftSaved : T.ux.toast.saved);
+      router.push(editing ? `/objects/${id}` : "/objects");
+      router.refresh();
+    };
+    if (!apiLive) {
+      const id = draft?.id ?? newObjectId();
+      saveObject({ id, type, values, photos, step, status: nextStatus, updatedAt: Date.now() });
+      return done(id);
+    }
+    // С бэкендом: объект и фото сохраняются на сервере, он же заново проверяет поля и считает балл
+    setSaving(true);
+    const input = { type, values, photos, step, status: nextStatus };
+    (draft?.id ? apiUpdateObject(draft.id, input) : apiCreateObject(input))
+      .then((saved) => done(saved.id))
+      .catch((x) => {
+        setSaving(false);
+        if (x instanceof ClientApiError && Object.keys(x.fields).length) {
+          setTouched((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(x.fields).map((k) => [k, true])) }));
+          const bad = FIELD_STEPS.find((fs) => fieldsFor(type, fs).some((f) => f.key in x.fields));
+          if (bad) setStep(STEPS.findIndex((s) => s.key === bad));
+        }
+        setError(x instanceof Error ? x.message : w.errorFix);
+      });
   }
 
   function goNext() {
@@ -330,7 +353,7 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
 
           <div className="row spread" style={{ marginTop: 8 }}>
             {type ? (
-              <button type="button" className="btn" onClick={() => persist(editing ? "review" : "draft")}>
+              <button type="button" className="btn" disabled={saving} onClick={() => persist(editing ? "review" : "draft")}>
                 {editing ? T.ux.edit.save : w.saveDraft}
               </button>
             ) : (
@@ -343,7 +366,7 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
                 </button>
               ) : null}
               {stepKey === "check" ? (
-                <button type="button" className="btn pri" onClick={() => persist("review")}>
+                <button type="button" className="btn pri" disabled={saving} onClick={() => persist("review")}>
                   {w.save}
                 </button>
               ) : (

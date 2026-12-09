@@ -28,7 +28,7 @@ export function MapStub() {
   const geo = useMemo<GeoPin[]>(
     () =>
       filtered.flatMap((o) =>
-        o.lat !== undefined && o.lng !== undefined
+        o.lat != null && o.lng != null
           ? [{ id: o.id, label: `${o.shortTitle} · ${o.readiness}`, lat: o.lat, lng: o.lng, good: o.readiness >= 60, href: o.status === "draft" ? `/new?draft=${o.id}` : `/objects/${o.id}` }]
           : [],
       ),

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTracker } from "@/components/ViewTracker";
 import { ChatWidget } from "@/components/ChatWidget";
 import { IsoScene } from "@/components/IsoScene";
 import { LeadForm } from "@/components/LeadForm";
@@ -7,6 +8,8 @@ import { T } from "@/lib/texts";
 import type { PublicListing } from "@/lib/types";
 
 const p = T.pub;
+// Компонент работает и на сервере, и внутри клиентского LiveListing, поэтому читаем переменную напрямую
+const live = Boolean(process.env.NEXT_PUBLIC_API_BASE_URL);
 
 /** Публичная страница объекта: её видит покупатель без входа в кабинет. */
 export function PublicListingView({ listing, photos }: { listing: PublicListing; photos?: string[] }) {
@@ -114,10 +117,13 @@ export function PublicListingView({ listing, photos }: { listing: PublicListing;
         </div>
       </main>
 
-      <ChatWidget greeting={listing.chat.greeting} quick={listing.chat.quick} />
-      <div className="note" style={{ left: 14, right: "auto" }}>
-        {p.note}
-      </div>
+      <ChatWidget objectId={listing.objectId} greeting={listing.chat.greeting} quick={listing.chat.quick} />
+      <ViewTracker objectId={listing.objectId} />
+      {live ? null : (
+        <div className="note" style={{ left: 14, right: "auto" }}>
+          {p.note}
+        </div>
+      )}
     </div>
   );
 }

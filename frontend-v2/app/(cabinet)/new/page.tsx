@@ -15,10 +15,12 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function NewObjectPage({ searchParams }: { searchParams: Promise<{ draft?: string; edit?: string }> }) {
   const { draft, edit } = await searchParams;
-  // Для изменения демо-объекта берём его данные с сервера; объекты из браузера Wizard найдёт сам
-  const demo = edit ? await getObject(edit) : null;
+  // Правка или продолжение черновика: данные объекта с сервера (демо-объект или объект из backend-v2);
+  // объекты, которые лежат только в браузере, Wizard найдёт сам
+  const target = edit ?? draft;
+  const demo = target ? await getObject(target) : null;
   const seed: StoredObject | null = demo?.values
-    ? { id: demo.id, type: demo.type, values: demo.values, step: 1, status: demo.status, updatedAt: 0 }
+    ? { id: demo.id, type: demo.type, values: demo.values, photos: demo.photos, step: 1, status: demo.status, updatedAt: 0 }
     : null;
   return (
     <>

@@ -4,7 +4,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 PropertyType = Literal["private", "commercial", "investment"]
@@ -38,7 +38,8 @@ class LoginRequest(ApiModel):
 
 
 class RegisterRequest(ApiModel):
-    name: str = Field(min_length=2, max_length=60)
+    # display_name — так поле называется во frontend-v2/lib/api-client.ts (по образцу старого backend/)
+    name: str = Field(min_length=2, max_length=60, validation_alias=AliasChoices("name", "displayName", "display_name"))
     email: str
     password: str = Field(min_length=8, max_length=128)
     role: Literal["собственник", "агент"] = "собственник"
@@ -62,6 +63,9 @@ class PropertyObject(ApiModel):
     lng: float | None = None
     created_at: str | None = None
     updated_at: str | None = None
+    # нужны мастеру для правки и фронтенду для страницы объекта
+    values: dict[str, FieldValue] = Field(default_factory=dict)
+    photos: list[str] = Field(default_factory=list)  # абсолютные ссылки на миниатюры
 
 
 class ObjectInput(ApiModel):
@@ -70,7 +74,11 @@ class ObjectInput(ApiModel):
     type: PropertyType
     values: dict[str, FieldValue] = Field(default_factory=dict)
     step: int = Field(default=0, ge=0, le=10)
-    status: Literal["draft", "review"] = "draft"
+    # published допускается при правке опубликованного объекта; новый объект публикуется через /publish
+    status: ObjectStatus = "draft"
+    # None — фото не меняются. Иначе полный список по порядку: ссылки на уже загруженные
+    # (из PropertyObject.photos) и новые миниатюры как data:image/jpeg;base64,...
+    photos: list[str] | None = Field(default=None, max_length=12)
 
 
 class ObjectForm(ApiModel):
@@ -219,6 +227,7 @@ class PublicListing(ApiModel):
     lat: float | None = None
     lng: float | None = None
     disclaimer: str | None = None
+    photos: list[str] = Field(default_factory=list)
 
 
 class LeadInput(ApiModel):

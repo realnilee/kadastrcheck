@@ -10,6 +10,7 @@ from ..errors import ApiError
 from ..services import chat as chat_svc
 from ..services import facts as facts_svc
 from ..services import listing as listing_svc
+from ..services import photos as photos_svc
 from ..services import ratelimit, telegram
 
 router = APIRouter()
@@ -58,7 +59,17 @@ def validate_name(raw: str) -> str | None:
 
 @router.get("/public/objects/{obj_id}", response_model=schemas.PublicListing)
 async def get_listing(obj_id: str):
-    return listing_svc.build(_published(obj_id))
+    listing = listing_svc.build(_published(obj_id))
+    listing.photos = photos_svc.urls(obj_id)
+    return listing
+
+
+@router.get("/photos/{photo_id}")
+async def get_photo(photo_id: str):
+    photo = db.get_photo(photo_id)
+    if not photo:
+        raise ApiError(404, "not_found", "Фото не найдено")
+    return Response(content=photo["data"], media_type=photo["mime"], headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.post("/public/objects/{obj_id}/view", status_code=204)

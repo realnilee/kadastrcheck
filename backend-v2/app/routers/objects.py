@@ -4,6 +4,7 @@ from .. import auth, db, field_config, jobs, schemas
 from ..errors import ApiError
 from ..services import facts as facts_svc
 from ..services import formatting as fmt
+from ..services import photos as photos_svc
 from ..services import report as report_svc
 
 router = APIRouter()
@@ -27,6 +28,8 @@ def to_property_object(obj: dict, leads_count: int) -> schemas.PropertyObject:
         lng=obj.get("lng"),
         created_at=fmt.iso(obj["created_at"]),
         updated_at=fmt.iso(obj["updated_at"]),
+        values=obj["values"],
+        photos=photos_svc.urls(obj["id"]),
     )
 
 
@@ -59,9 +62,16 @@ async def list_objects(user: dict = Depends(auth.get_current_user)):
 
 @router.post("/objects", response_model=schemas.PropertyObject, status_code=201)
 async def create_object(req: schemas.ObjectInput, user: dict = Depends(auth.get_current_user)):
-    values = _validated(req, req.status)
-    obj_id = db.create_object(user["id"], req.type, req.status, values, req.step)
-    if req.status != "draft":
+    status = "review" if req.status == "published" else req.status  # публикация — только через /publish
+    values = _validated(req, status)
+    obj_id = db.create_object(user["id"], req.type, status, values, req.step)
+    if req.photos is not None:
+        try:
+            photos_svc.sync(obj_id, req.photos)
+        except Exception:
+            db.purge_object(obj_id, user["id"])  # не оставляем объект без фото, которые человек отправил
+            raise
+    if status != "draft":
         jobs.schedule(obj_id)
     return _single(obj_id, user)
 
@@ -81,8 +91,14 @@ async def get_object_form(obj_id: str, user: dict = Depends(auth.get_current_use
 async def update_object(obj_id: str, req: schemas.ObjectInput, user: dict = Depends(auth.get_current_user)):
     current = _owned(obj_id, user)
     # Правка опубликованного объекта не снимает его с публикации — для этого есть /unpublish.
-    status = "published" if current["status"] == "published" else req.status
+    # Публикация — только через /publish: статус published в теле для неопубликованного = review.
+    if current["status"] == "published":
+        status = "published"
+    else:
+        status = "review" if req.status == "published" else req.status
     values = _validated(req, status)
+    if req.photos is not None:
+        photos_svc.sync(obj_id, req.photos)
     db.update_object(obj_id, user["id"], obj_type=req.type, status=status, values=values, step=req.step)
     if status != "draft":
         jobs.schedule(obj_id)
@@ -109,9 +125,17 @@ async def unpublish_object(obj_id: str, user: dict = Depends(auth.get_current_us
 
 @router.delete("/objects/{obj_id}", status_code=204)
 async def delete_object(obj_id: str, user: dict = Depends(auth.get_current_user)):
+    """Мягкое удаление: объект скрыт отовсюду, вернуть можно через /restore (кнопка «Отменить»)."""
     if not db.delete_object(obj_id, user["id"]):
         raise ApiError(404, "not_found", "Объект не найден")
     return Response(status_code=204)
+
+
+@router.post("/objects/{obj_id}/restore", response_model=schemas.PropertyObject)
+async def restore_object(obj_id: str, user: dict = Depends(auth.get_current_user)):
+    if not db.restore_object(obj_id, user["id"]):
+        raise ApiError(404, "not_found", "Объект не найден или уже восстановлен")
+    return _single(obj_id, user)
 
 
 @router.get("/objects/{obj_id}/report", response_model=schemas.Report)
