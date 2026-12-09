@@ -138,6 +138,8 @@ def fact_list(obj_type: str, values: dict, location: dict | None) -> list[tuple[
                 out.append((label, v))
         if r := _s(values, "raise"):
             out.append(("Что нужно привлечь (со слов собственника)", r))
+    if p := _s(values, "egrnPurpose"):
+        out.append(("Назначение по ЕГРН", p))
     out.append(("Выписка ЕГРН", "есть, доступна по запросу" if values.get("hasEgrn") is True else "не указана"))
     if location:
         if phrase := transit_phrase(location):

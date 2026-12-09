@@ -45,6 +45,13 @@ ALLOW_REGISTRATION = _bool("ALLOW_REGISTRATION", True)
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
 
+# --- Адреса и кадастр ---
+# Ключ DaData (бесплатно после регистрации на dadata.ru): подсказки адреса при вводе и адрес по
+# кадастровому номеру. Без ключа подсказки идут через Photon (OpenStreetMap), медленнее.
+DADATA_API_KEY = os.getenv("DADATA_API_KEY", "").strip()
+# Запрос в НСПД (Росреестр) по кадастровому номеру. Работает только с российского IP без VPN.
+CADASTRE_NSPD = _bool("CADASTRE_NSPD", True)
+
 # --- Фоновые задачи (геокодинг, окружение, тексты ИИ). В тестах выключаются. ---
 BACKGROUND_JOBS = _bool("BACKGROUND_JOBS", True)
 

@@ -75,6 +75,42 @@ def _location_block(location: dict | None, status: str, walk: float | None) -> s
     return schemas.ReportLocation(walkability=walkability, float_title=title, float_sub=sub, pills=[])
 
 
+# Расхождение площади больше этой доли — повод проверить: в карточке может быть общая площадь
+# с балконами или округление, а в ЕГРН — площадь по документам.
+EGRN_AREA_TOLERANCE = 0.05
+
+
+def _egrn_check(values: dict) -> list:
+    """Сверка введённых данных с данными ЕГРН, подтянутыми по кадастровому номеру в мастере."""
+    from ..field_config import parse_number
+
+    source = values.get("egrnSource")
+    egrn_area = parse_number(values.get("egrnArea"))
+    area = parse_number(values.get("area"))
+    if not source:
+        return []
+    label = f"{source}, данные получены при заполнении карточки"
+    if egrn_area and area:
+        diff = abs(area - egrn_area) / egrn_area
+        if diff > EGRN_AREA_TOLERANCE:
+            return [schemas.ReportPitfall(
+                severity="warn",
+                badge="Проверьте документы",
+                title=f"Площадь в карточке ({fmt.number(area)} м²) не совпадает с ЕГРН ({fmt.number(egrn_area)} м²)",
+                text="Покупатель и банк сверят площадь с выпиской. Расхождение без объяснения снижает доверие "
+                     "и может означать неузаконенную перепланировку.",
+                how="Укажите площадь по документам, а фактическую поясните в описании.",
+                source=label,
+                legal_checked=None,
+            )]
+        return [schemas.ReportPoint(
+            title="Площадь совпадает с ЕГРН",
+            text=f"{fmt.number(egrn_area)} м² по данным реестра — покупателю не придётся разбираться с расхождениями.",
+            source=label,
+        )]
+    return [schemas.ReportPoint(title="Кадастровый номер найден в реестре", text="Покупатель сможет сам проверить объект по номеру.", source=label)]
+
+
 def _summary(evaluation: readiness.Evaluation) -> str:
     score = evaluation.score
     lvl = readiness.level(score)
@@ -136,6 +172,13 @@ def build(obj: dict) -> schemas.Report:
         )
         for e in ordered
     ]
+
+    egrn_points = _egrn_check(values)
+    for item in egrn_points:
+        if isinstance(item, schemas.ReportPitfall):
+            pitfalls.insert(0, item)
+        else:
+            advantages.insert(0, item)
 
     geocoded = (location or {}).get("geocoded") or {}
     if location and geocoded.get("exact") is False:
