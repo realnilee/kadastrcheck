@@ -50,3 +50,13 @@ def test_expired_code(owner):
     db.set_telegram_link_code(uid, "old")
     db.execute("UPDATE telegram_links SET code_created_at = ? WHERE user_id = ?", (time.time() - 2 * 3600, uid))
     assert db.complete_telegram_link("old", 1, None, telegram.LINK_CODE_TTL_S) is None
+
+
+def test_bot_token_never_logged():
+    """httpx на INFO пишет URL запроса, а в URL Telegram API — токен бота."""
+    import logging
+
+    from app import main  # noqa: F401 — настройка логов при импорте приложения
+
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+    assert logging.getLogger("httpcore").getEffectiveLevel() >= logging.WARNING

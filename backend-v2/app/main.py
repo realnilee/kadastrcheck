@@ -16,6 +16,10 @@ from .services import telegram as tg
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("kadastrio")
+# httpx на уровне INFO пишет полный адрес каждого запроса, а в адресе Telegram API — токен бота
+# (https://api.telegram.org/bot<токен>/...). Такие строки не должны попадать в логи.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 def _check_startup() -> None:
