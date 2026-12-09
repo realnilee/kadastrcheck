@@ -14,7 +14,8 @@ type Key = "email" | "password" | "name";
 export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("12345678");
+  // Без бэкенда пароль подставлен для демо; с бэкендом — нет: у настоящего кабинета свой пароль
+  const [password, setPassword] = useState(apiLive ? "" : "12345678");
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [shown, setShown] = useState<Record<Key, boolean>>({ email: false, password: false, name: false });
@@ -125,13 +126,19 @@ export function LoginForm() {
           className="linkbtn"
           onClick={() => {
             setMode(mode === "register" ? "login" : "register");
+            // Новый кабинет не должен получить подставленный демо-пароль
+            if (mode === "login" && apiLive) setPassword("");
             setShown({ email: false, password: false, name: false });
           }}
         >
           {mode === "register" ? T.ux.register.login : T.login.register}
         </button>
       </p>
-      {mode === "register" ? <p className="hint" style={{ textAlign: "center" }}>{T.ux.register.note}</p> : null}
+      {mode === "register" ? (
+        <p className="hint" style={{ textAlign: "center" }}>{apiLive ? T.live.registerNote : T.ux.register.note}</p>
+      ) : apiLive ? (
+        <p className="hint" style={{ textAlign: "center" }}>{T.live.loginDemo}</p>
+      ) : null}
     </form>
   );
 }

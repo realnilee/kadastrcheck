@@ -345,3 +345,23 @@ main:focus{outline:none}
 .realmap .leaflet-popup-content-wrapper{background:var(--card2);color:var(--fg)}.realmap .leaflet-popup-tip{background:var(--card2)}.realmap .leaflet-popup-content a{color:var(--info);font-weight:600}
 .geo-pin i{display:block;width:18px;height:18px;border-radius:50%;background:var(--bad);border:3px solid #fff;box-shadow:0 0 0 2px #0006}
 .geo-pin i.g{background:var(--ok)}
+
+/* Подсказки адреса и данные ЕГРН в мастере (режим с бэкендом) — в стиле выпадающего списка .sel */
+.suggest{position:relative}
+.suggest-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;background:var(--card2);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0009;max-height:280px;overflow:auto}
+.suggest-list li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer}
+.suggest-list li.on{background:var(--acc-soft);color:var(--fg)}
+.suggest-list li.mut{cursor:default}
+.suggest-list small{flex:none;color:var(--warn);font-size:11px}
+.ok-text{color:var(--ok)}
+.egrn{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
+.egrn.warn{border-color:#5a4520;background:var(--warn-soft)}
+.egrn .sum{margin:8px 0 0}
+.egrn p{margin:6px 0 0}
+/* Карта Leaflet на публичной странице */
+.pubmap{height:260px;border-radius:12px;overflow:hidden}
+@media (max-width:640px){
+  /* Кнопка чата на телефоне не закрывает текст: компактнее и ниже */
+  .chatbtn{padding:10px 14px;font-size:14px;bottom:12px;right:12px}
+  .pubwrap{padding-bottom:72px}
+}

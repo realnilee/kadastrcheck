@@ -33,6 +33,10 @@ CACHE_TTL_S = 3600
 CACHE_MAX = 1000
 
 _cache: dict[str, tuple[float, list[dict]]] = {}
+
+
+class SuggestUnavailable(Exception):
+    """Сервис подсказок не ответил — это не то же самое, что «ничего не нашлось»."""
 _photon_down_until = 0.0
 
 
@@ -103,7 +107,7 @@ def _from_photon(f: dict) -> dict | None:
 async def _photon(q: str, limit: int) -> list[dict]:
     global _photon_down_until
     if time.monotonic() < _photon_down_until:
-        return []
+        raise SuggestUnavailable("Photon временно выключен после сбоя")
     try:
         async with httpx.AsyncClient(timeout=PHOTON_TIMEOUT_S) as client:
             # Смещение к центру России и запас в лимите: зарубежные совпадения отбрасываем
@@ -116,7 +120,7 @@ async def _photon(q: str, limit: int) -> list[dict]:
     except (httpx.HTTPError, ValueError) as e:
         _photon_down_until = time.monotonic() + PHOTON_COOLDOWN_S
         log.warning("Photon не ответил (%s), подсказки адреса на минуту выключены", type(e).__name__)
-        return []
+        raise SuggestUnavailable(type(e).__name__) from e
     out: list[dict] = []
     seen: set[str] = set()
     for f in resp.json().get("features", []):

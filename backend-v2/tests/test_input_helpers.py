@@ -164,3 +164,12 @@ def test_dashboard_week_cards_ignore_chart_period(owner):
     assert d["leadsWeek"] == 2           # карточка «за неделю» — только последние 7 дней
     assert d["sourcesTotal"] == 4        # график — за выбранные 30 дней
     assert d["leadsDelta"] == "↑ 100%"   # 2 на этой неделе против 1 на прошлой (10 дней назад)
+
+
+def test_suggest_unavailable_is_not_empty_result(owner, monkeypatch):
+    async def down(q, limit):
+        raise address_suggest.SuggestUnavailable("timeout")
+
+    monkeypatch.setattr(address_suggest, "_photon", down)
+    res = owner.get("/api/address/suggest", params={"q": "тверская 7"})
+    assert res.status_code == 503 and "недоступны" in res.json()["detail"]

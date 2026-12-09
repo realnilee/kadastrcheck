@@ -14,7 +14,7 @@ export interface GeoPin {
 }
 
 /** Настоящая карта (Leaflet + OpenStreetMap) с метками объектов. Тайлы грузятся с tile.openstreetmap.org. */
-export default function RealMap({ pins }: { pins: GeoPin[] }) {
+export default function RealMap({ pins, maxZoom = 12, label = "Карта объектов" }: { pins: GeoPin[]; maxZoom?: number; label?: string }) {
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,11 +37,11 @@ export default function RealMap({ pins }: { pins: GeoPin[] }) {
       a.textContent = p.label;
       m.bindPopup(a);
     }
-    map.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng] as [number, number])), { padding: [40, 40], maxZoom: 12 });
+    map.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng] as [number, number])), { padding: [40, 40], maxZoom });
     return () => {
       map.remove();
     };
-  }, [pins]);
+  }, [pins, maxZoom]);
 
-  return <div ref={box} className="realmap" role="region" aria-label="Карта объектов" />;
+  return <div ref={box} className="realmap" role="region" aria-label={label} />;
 }

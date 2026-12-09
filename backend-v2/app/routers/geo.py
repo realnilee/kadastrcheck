@@ -15,7 +15,11 @@ async def suggest_address(q: str = Query(min_length=3, max_length=200), user: di
     # Набор текста даёт запрос на каждую паузу; 60 в минуту — с запасом для человека, но не для скрипта
     if not ratelimit.allow(f"suggest:{user['id']}", 60, 60):
         raise ApiError(429, "too_many_requests", "Слишком много запросов подсказок, подождите минуту")
-    return [schemas.AddressSuggestion(**s) for s in await address_suggest.suggest(q.strip())]
+    try:
+        found = await address_suggest.suggest(q.strip())
+    except address_suggest.SuggestUnavailable:
+        raise ApiError(503, "suggest_unavailable", "Подсказки адреса сейчас недоступны — введите адрес полностью: город, улица, дом")
+    return [schemas.AddressSuggestion(**s) for s in found]
 
 
 @router.get("/cadastre/{number}", response_model=schemas.CadastreLookup)

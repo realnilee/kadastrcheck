@@ -150,7 +150,27 @@ interface TelegramStatus {
 
 // [v0.2] Чат
 interface ChatResponse { answer: string; answeredBy: "quick" | "llm" | "fallback" }
+
+// [v0.3] Помощь при вводе
+interface AddressSuggestion {
+  value: string;              // адрес целиком, как показать и сохранить
+  lat: number | null; lng: number | null;
+  exact: boolean;             // найден дом, а не улица или город
+  cadastral: string | null;   // кадастровый номер дома/квартиры, если источник знает (DaData)
+  source: string;             // «DaData» или «OpenStreetMap»
+}
+interface CadastreLookup {
+  found: boolean;
+  source: string | null;      // «НСПД (Росреестр)» или «DaData (только адрес)»
+  message: string | null;     // причина, если не найдено или Росреестр недоступен (нужен российский IP)
+  data: { cadastral, address, areaM2, purpose, objectType, category, landCategory, cadastralCost, floors, yearBuilt, status, lat, lng } | null;
+}
 ```
+
+**Скрытые поля мастера [v0.3]** — фронтенд кладёт их в `values`, в форме они не показываются:
+`lat`, `lng` (координаты выбранной подсказки адреса — тогда сервер не геокодирует адрес сам),
+`egrnArea`, `egrnAddress`, `egrnPurpose`, `egrnCost`, `egrnSource` (данные ЕГРН, подставленные кнопкой «Подставить»;
+отчёт сверяет с ними площадь из карточки).
 
 ## Эндпоинты
 
@@ -188,6 +208,9 @@ interface ChatResponse { answer: string; answeredBy: "quick" | "llm" | "fallback
 | `DELETE /api/telegram` 🔒 | → 204 | «Отключить» |
 | `POST /api/telegram/test` 🔒 **[v0.2]** | → 204; 409 не подключено; 502 Telegram недоступен | «Отправить тест» |
 | `GET /api/meta/fields` **[v0.2]** | поля мастера (то же, что `wizard-config.ts`) | на будущее: форма по конфигу с сервера |
+| `GET /api/address/suggest?q=` 🔒 **[v0.3]** | `AddressSuggestion[]` (от 3 символов); 503 `suggest_unavailable` — сервис подсказок не ответил (это не «ничего не нашлось»); 429 — больше 60 в минуту | подсказки в поле «Адрес» |
+| `GET /api/cadastre/{номер}` 🔒 **[v0.3]** | `CadastreLookup`; 422 — неверный формат номера | данные ЕГРН под полем «Кадастровый номер» |
+| `POST /api/objects/preview` 🔒 **[v0.3]** | `{ type, values, photosCount }` → `{ readiness, breakdown, tips (до 4), pitfalls, blocking }` — тот же расчёт, что в отчёте (без окружения) | балл в боковой панели мастера |
 
 Чужие объекты и заявки всегда отвечают 404 (не 403) — чтобы нельзя было проверить, существует ли чужой id.
 

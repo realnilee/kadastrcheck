@@ -3,6 +3,7 @@ import { ViewTracker } from "@/components/ViewTracker";
 import { ChatWidget } from "@/components/ChatWidget";
 import { IsoScene } from "@/components/IsoScene";
 import { LeadForm } from "@/components/LeadForm";
+import { PublicMap } from "@/components/PublicMap";
 import { StaticMap } from "@/components/StaticMap";
 import { T } from "@/lib/texts";
 import type { PublicListing } from "@/lib/types";
@@ -105,7 +106,11 @@ export function PublicListingView({ listing, photos }: { listing: PublicListing;
 
             <div className="card deep">
               <h2>{p.location}</h2>
-              <StaticMap pins={listing.pins} />
+              {listing.lat != null && listing.lng != null ? (
+                <PublicMap lat={listing.lat} lng={listing.lng} label={listing.address || listing.headline} />
+              ) : (
+                <StaticMap pins={listing.pins} />
+              )}
             </div>
           </div>
 

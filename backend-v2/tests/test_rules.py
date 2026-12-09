@@ -211,3 +211,15 @@ def test_geocode_candidate_scoring():
     assert n._score(wrong, parsed) == 1
     assert n._score(right, parsed) == 3
     assert n.parse_address("Республика Карелия, Сортавала") is None
+
+
+@pytest.mark.parametrize("address,expected", [
+    ("Москва, ул. Тверская, 18", ("Москва", "Тверская 18")),
+    ("г Москва, ул Тверская, д 901", ("Москва", "Тверская 901")),
+    ("Санкт-Петербург, Московский пр., 171", ("Санкт-Петербург", "Московский пр. 171")),
+    ("Республика Карелия, Сортавала", ("Республика Карелия", "Сортавала")),
+])
+def test_split_address_handles_dadata_format(address, expected):
+    from app.services.facts import split_address
+
+    assert split_address(address) == expected
