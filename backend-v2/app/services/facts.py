@@ -39,17 +39,27 @@ def kind_word(obj_type: str, values: dict) -> str:
     return "Квартира" if _s(values, "floors") else "Жильё"
 
 
+# Типы улиц и служебные слова: и «ул. Тверская, 18», и формат DaData «г Москва, ул Тверская, д 18»
+_STREET_PREFIX = re.compile(
+    r"^(ул|улица|пр-кт|пр-т|просп|проспект|пер|переулок|ш|шоссе|б-р|бульвар|наб|набережная|пл|площадь|"
+    r"проезд|туп|тупик|аллея|мкр|микрорайон)\.?\s+",
+    re.IGNORECASE,
+)
+_CITY_PREFIX = re.compile(r"^(г|город|пос|поселок|посёлок|п|с|село|дер|деревня|пгт|рп)\.?\s+", re.IGNORECASE)
+_HOUSE_PREFIX = re.compile(r"^(д|дом)\.?\s*(?=\d)", re.IGNORECASE)
+
+
 def split_address(address: str) -> tuple[str, str]:
-    """«Москва, ул. Тверская, 18» -> («Москва», «Тверская 18»). Эвристика для коротких подписей."""
+    """«Москва, ул. Тверская, 18» и «г Москва, ул Тверская, д 18» -> («Москва», «Тверская 18»).
+    Эвристика для коротких подписей в списках, сам адрес хранится как ввели."""
     parts = [p.strip() for p in address.split(",") if p.strip()]
     if not parts:
         return "", ""
     if len(parts) == 1:
         return "", parts[0]
-    city = parts[0]
-    rest = " ".join(parts[1:])
-    rest = re.sub(r"^(ул\.|улица|пр-т\.?|проспект)\s*", "", rest, flags=re.IGNORECASE)
-    return city, rest
+    city = _CITY_PREFIX.sub("", parts[0])
+    rest = [_HOUSE_PREFIX.sub("", _STREET_PREFIX.sub("", p)) for p in parts[1:]]
+    return city, " ".join(rest)
 
 
 def place(values: dict, geocoded: dict | None = None) -> str:
@@ -138,6 +148,8 @@ def fact_list(obj_type: str, values: dict, location: dict | None) -> list[tuple[
                 out.append((label, v))
         if r := _s(values, "raise"):
             out.append(("Что нужно привлечь (со слов собственника)", r))
+    if p := _s(values, "egrnPurpose"):
+        out.append(("Назначение по ЕГРН", p))
     out.append(("Выписка ЕГРН", "есть, доступна по запросу" if values.get("hasEgrn") is True else "не указана"))
     if location:
         if phrase := transit_phrase(location):

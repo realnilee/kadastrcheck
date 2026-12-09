@@ -1,14 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { FormattedInput } from "@/components/FormattedInput";
 import { Meter } from "@/components/Meter";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { Select } from "@/components/Select";
 import Link from "next/link";
 import type { CssVars } from "@/lib/css";
-import { apiCreateObject, apiLive, apiUpdateObject, ClientApiError } from "@/lib/api-client";
+import { AddressInput } from "@/components/AddressInput";
+import { CadastralLookup } from "@/components/CadastralLookup";
+import { apiCreateObject, apiLive, apiPreview, apiUpdateObject, ClientApiError, type PreviewScore } from "@/lib/api-client";
 import { newObjectId, saveObject, useHydrated, useStoredObjects, type StoredObject } from "@/lib/storage";
 import { T, typeLabels } from "@/lib/texts";
 import { toast } from "@/lib/toast";
@@ -67,12 +69,18 @@ function FieldInput({
   error,
   onChange,
   onBlur,
+  custom,
+  after,
 }: {
   f: FieldDef;
   value: FieldValue | undefined;
   error: string | null;
   onChange: (key: string, v: FieldValue) => void;
   onBlur: (key: string) => void;
+  /** Своё поле ввода вместо стандартного (адрес с подсказками) */
+  custom?: (props: { id: string; invalid: boolean; describedBy?: string }) => ReactNode;
+  /** Блок под полем (данные ЕГРН, цена за м²) */
+  after?: ReactNode;
 }) {
   const id = `f-${f.key}`;
   const errId = `${id}-err`;
@@ -93,7 +101,9 @@ function FieldInput({
   return (
     <div className="field">
       <label htmlFor={id}>{f.label}</label>
-      {f.kind === "select" ? (
+      {custom ? (
+        custom({ id, invalid: !!error, describedBy })
+      ) : f.kind === "select" ? (
         <Select
           id={id}
           value={str}
@@ -130,11 +140,20 @@ function FieldInput({
         <p className="err" id={errId}>
           {error}
         </p>
-      ) : f.hint ? (
+      ) : f.hint && !custom ? (
         <div className="hint">{f.hint}</div>
       ) : null}
+      {after}
     </div>
   );
+}
+
+/** Что подменить, добавить или скрыть у отдельных полей шага. */
+interface Slots {
+  custom?: Record<string, (props: { id: string; invalid: boolean; describedBy?: string }) => ReactNode>;
+  after?: Record<string, ReactNode>;
+  /** Поле не показывается, но его блок after остаётся (ручной счётчик фото при загрузке на сервер) */
+  hide?: string[];
 }
 
 /** Два поля с half подряд встают в одну строку. */
@@ -144,18 +163,24 @@ function renderFields(
   errorFor: (f: FieldDef) => string | null,
   onChange: (key: string, v: FieldValue) => void,
   onBlur: (key: string) => void,
-  photoSlot?: ReactNode,
+  slots: Slots = {},
 ): ReactNode[] {
   const out: ReactNode[] = [];
   let pair: FieldDef[] = [];
   const input = (f: FieldDef) =>
-    f.key === "photos" && photoSlot ? (
-      <div key={f.key}>
-        <FieldInput f={f} value={values[f.key]} error={errorFor(f)} onChange={onChange} onBlur={onBlur} />
-        {photoSlot}
-      </div>
+    slots.hide?.includes(f.key) ? (
+      <div key={f.key}>{slots.after?.[f.key]}</div>
     ) : (
-      <FieldInput key={f.key} f={f} value={values[f.key]} error={errorFor(f)} onChange={onChange} onBlur={onBlur} />
+      <FieldInput
+        key={f.key}
+        f={f}
+        value={values[f.key]}
+        error={errorFor(f)}
+        onChange={onChange}
+        onBlur={onBlur}
+        custom={slots.custom?.[f.key]}
+        after={slots.after?.[f.key]}
+      />
     );
   const flush = () => {
     if (!pair.length) return;
@@ -191,14 +216,110 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   const stepKey = STEPS[step].key;
-  const score = type ? readinessScore(type, values) : 0;
+  const [server, setServer] = useState<PreviewScore | null>(null);
+  const [dirty, setDirty] = useState(false);
+  // С бэкендом балл и подсказки считает сервер по тем же правилам, что и отчёт; без него — временный расчёт
+  const score = type ? (apiLive && server ? server.readiness : readinessScore(type, values)) : 0;
   const level = readinessLevel(score);
-  const tips = type ? missingTips(type, values) : [];
+  const tips = type
+    ? apiLive && server
+      ? server.tips.map((t) => ({ text: t.title, points: t.points }))
+      : missingTips(type, values)
+    : [];
+
+  useEffect(() => {
+    if (!apiLive || !type) return;
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      apiPreview(type, values, photos.length)
+        .then((p) => alive && setServer(p))
+        .catch(() => null); // не страшно: остаётся временный расчёт
+    }, 500);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [type, values, photos.length]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = T.live.wizard.unsaved;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const area = Number(String(values.area ?? "").replace(/\s/g, "").replace(",", "."));
+  const price = Number(String(values.price ?? "").replace(/\s/g, ""));
+  const perM2 = area > 0 && price > 0 && type !== "investment" ? `${Math.round(price / area).toLocaleString("ru-RU")} ₽` : null;
+  const picker = (
+    <PhotoPicker
+      photos={photos}
+      onChange={(next) => {
+        setPhotos(next);
+        setValue("photos", String(next.length));
+      }}
+    />
+  );
+  const slots: Slots = {
+    after: {
+      photos: picker,
+      price: perM2 ? <div className="hint">{T.live.wizard.pricePerM2(perM2)}</div> : null,
+      cadastral: apiLive ? (
+        <CadastralLookup
+          number={typeof values.cadastral === "string" ? values.cadastral : ""}
+          values={values}
+          onApply={(patch) => {
+            setValues((prev) => ({ ...prev, ...patch }));
+            setDirty(true);
+          }}
+        />
+      ) : null,
+    },
+    custom: apiLive
+      ? {
+          address: (p) => (
+            <AddressInput
+              {...p}
+              value={typeof values.address === "string" ? values.address : ""}
+              picked={!!values.lat}
+              placeholder={fieldsFor(type ?? "private", "basic").find((f) => f.key === "address")?.placeholder}
+              onChange={(v) => {
+                // Адрес правят руками — координаты из прошлой подсказки к нему уже не относятся
+                setValues((prev) => ({ ...prev, address: v, lat: "", lng: "" }));
+                setDirty(true);
+                setError(null);
+              }}
+              onPick={(sug) => {
+                // Побочные эффекты (сообщение) — вне функции обновления: React может вызвать её дважды
+                const takeCadastral = !!sug.cadastral && !String(values.cadastral ?? "").trim();
+                setValues((prev) => ({
+                  ...prev,
+                  address: sug.value,
+                  lat: sug.lat != null ? String(sug.lat) : "",
+                  lng: sug.lng != null ? String(sug.lng) : "",
+                  ...(takeCadastral ? { cadastral: sug.cadastral as string } : {}),
+                }));
+                if (takeCadastral) toast(T.live.address.cadastralFromAddress, { tone: "info" });
+                setDirty(true);
+                setTouched((prev) => ({ ...prev, address: true }));
+              }}
+              onBlur={() => touch("address")}
+            />
+          ),
+        }
+      : undefined,
+    // С бэкендом фото загружаются на сервер, и их число известно само — ручное поле не нужно
+    hide: apiLive ? ["photos"] : undefined,
+  };
 
   const errorFor = (f: FieldDef) => (touched[f.key] ? problemOf(f, values[f.key]) : null);
 
   function setValue(key: string, v: FieldValue) {
     setValues((prev) => ({ ...prev, [key]: v }));
+    setDirty(true);
     setError(null);
   }
 
@@ -228,6 +349,7 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
     }
     const nextStatus = editing ? (draft?.status ?? "review") : status;
     const done = (id: string) => {
+      setDirty(false);
       toast(editing ? T.ux.toast.edited : status === "draft" ? T.ux.toast.draftSaved : T.ux.toast.saved);
       router.push(editing ? `/objects/${id}` : "/objects");
       router.refresh();
@@ -303,20 +425,7 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
           {type && stepKey !== "type" && stepKey !== "check" ? (
             <>
               <h2>{w.steps[stepKey]}</h2>
-              {renderFields(
-                fieldsFor(type, stepKey),
-                values,
-                errorFor,
-                setValue,
-                touch,
-                <PhotoPicker
-                  photos={photos}
-                  onChange={(next) => {
-                    setPhotos(next);
-                    setValue("photos", String(next.length));
-                  }}
-                />,
-              )}
+              {renderFields(fieldsFor(type, stepKey), values, errorFor, setValue, touch, slots)}
             </>
           ) : null}
 
@@ -408,7 +517,7 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
             <p className="mut small">{w.readiness.pickType}</p>
           )}
           <p className="mut small" style={{ marginTop: 12 }}>
-            {w.readiness.temp}
+            {apiLive ? T.live.wizard.previewNote : w.readiness.temp}
           </p>
         </aside>
       </div>

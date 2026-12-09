@@ -78,6 +78,15 @@ FIELDS: list[FieldDef] = [
     FieldDef("hasEgrn", "Есть выписка ЕГРН", "checkbox", "docs", 10, group=GROUP_DOCS, tip="Загрузите выписку ЕГРН"),
     FieldDef("photos", "Сколько фото готово", "text", "docs", 8, rule="photos", group=GROUP_PHOTOS,
              tip="Не меньше 8 фото", extra={"filled_min": 8}),
+    # Скрытые поля: мастер их не показывает, а заполняет сам — координаты из выбранной подсказки
+    # адреса (тогда геокодинг не нужен) и данные, подтянутые из ЕГРН по кадастровому номеру.
+    FieldDef("lat", "Широта", "hidden", "basic", 0, rule="lat"),
+    FieldDef("lng", "Долгота", "hidden", "basic", 0, rule="lng"),
+    FieldDef("egrnArea", "Площадь по ЕГРН, м²", "hidden", "basic", 0, rule="area"),
+    FieldDef("egrnAddress", "Адрес по ЕГРН", "hidden", "basic", 0),
+    FieldDef("egrnPurpose", "Назначение по ЕГРН", "hidden", "basic", 0),
+    FieldDef("egrnCost", "Кадастровая стоимость, ₽", "hidden", "basic", 0),
+    FieldDef("egrnSource", "Источник данных ЕГРН", "hidden", "basic", 0),
 ]
 
 FIELDS_BY_KEY = {f.key: f for f in FIELDS}
@@ -129,9 +138,11 @@ RULES = {
     "owners": _integer(1, 99, "Число собственников от 1 до 99"),
     "photos": _integer(0, 200, "Число фото от 0 до 200"),
     "description": lambda v: None if len(v) >= 10 else "Опишите подробнее, хотя бы 10 символов",
+    "lat": lambda v: None if (n := parse_number(v)) is not None and 41 <= n <= 82 else "Широта вне России",
+    "lng": lambda v: None if (n := parse_number(v)) is not None and (19 <= n <= 180 or -180 <= n <= -168) else "Долгота вне России",
 }
 
-_MAX_TEXT_LEN = {"textarea": 1000, "text": 200}
+_MAX_TEXT_LEN = {"textarea": 1000, "text": 200, "hidden": 300}
 
 
 def normalize_values(obj_type: str, raw: dict) -> dict:

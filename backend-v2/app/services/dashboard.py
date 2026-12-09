@@ -42,36 +42,40 @@ def _shares(counts: dict[str, int]) -> list[int]:
 
 
 def build(user_id: int, period: str = "7d", now: float | None = None) -> schemas.Dashboard:
+    """Карточки подписаны во фронтенде фиксированно («Заявок за неделю», «к прошлой неделе»,
+    «за месяц»), поэтому считаются за свои окна независимо от period; period управляет только
+    графиком по дням недели и источниками заявок («последние 30 дней» и т.п.)."""
     now = now or time.time()
+    week, month = 7 * 86400, 30 * 86400
     days = PERIODS.get(period, 7)
-    start = now - days * 86400
-    prev_start = start - days * 86400
+    chart_start = now - days * 86400
 
     objects = db.list_objects(user_id)
     leads = db.list_leads(user_id)
-
     scores = [readiness_score(o) for o in objects]
-    in_period = [l for l in leads if l["created_at"] >= start]
-    in_prev = [l for l in leads if prev_start <= l["created_at"] < start]
+
+    this_week = [l for l in leads if l["created_at"] >= now - week]
+    prev_week = [l for l in leads if now - 2 * week <= l["created_at"] < now - week]
+    in_chart = [l for l in leads if l["created_at"] >= chart_start]
 
     by_weekday = [0] * 7
-    for l in in_period:
+    for l in in_chart:
         by_weekday[datetime.fromtimestamp(l["created_at"], fmt.MSK).weekday()] += 1
     hot = max(range(7), key=lambda i: by_weekday[i]) if any(by_weekday) else 0
 
     source_counts = {key: 0 for key in SOURCE_META}
-    for l in in_period:
+    for l in in_chart:
         source_counts[l["source"] if l["source"] in source_counts else "page"] += 1
     shares = _shares(source_counts)
 
-    views = db.count_views(user_id, start, now + 1)
-    views_prev = db.count_views(user_id, prev_start, start)
+    views = db.count_views(user_id, now - week, now + 1)
+    views_prev = db.count_views(user_id, now - 2 * week, now - week)
 
     return schemas.Dashboard(
         objects_in_work=len(objects),
-        objects_delta=f"+{sum(1 for o in objects if o['created_at'] >= start)}",
-        leads_week=len(in_period),
-        leads_delta=_delta_percent(len(in_period), len(in_prev)),
+        objects_delta=f"+{sum(1 for o in objects if o['created_at'] >= now - month)}",
+        leads_week=len(this_week),
+        leads_delta=_delta_percent(len(this_week), len(prev_week)),
         avg_readiness=round(sum(scores) / len(scores)) if scores else 0,
         gaps_count=sum(1 for s in scores if readiness.level(s) == "gaps"),
         views=views,
@@ -81,6 +85,6 @@ def build(user_id: int, period: str = "7d", now: float | None = None) -> schemas
             schemas.LeadSourceShare(label=SOURCE_META[k][0], share=s, color=SOURCE_META[k][1])
             for k, s in zip(source_counts, shares)
         ],
-        sources_total=len(in_period),
+        sources_total=len(in_chart),
         new_leads=sum(1 for l in leads if l["status"] == "new"),
     )

@@ -81,3 +81,42 @@ export const apiTelegramStatus = () => call<TelegramStatus>("GET", "/api/telegra
 export const apiTelegramLink = () => call<{ url: string; expiresInSec: number }>("POST", "/api/telegram/link");
 export const apiTelegramUnlink = () => call("DELETE", "/api/telegram");
 export const apiTelegramTest = () => call("POST", "/api/telegram/test");
+
+// Помощь при вводе в мастере
+export interface AddressSuggestion {
+  value: string;
+  lat: number | null;
+  lng: number | null;
+  /** Найден дом, а не только улица или город */
+  exact: boolean;
+  /** Кадастровый номер дома или квартиры, если источник его знает */
+  cadastral: string | null;
+  source: string;
+}
+export interface CadastreLookup {
+  found: boolean;
+  source: string | null;
+  message: string | null;
+  data: {
+    cadastral: string | null;
+    address: string | null;
+    areaM2: number | null;
+    purpose: string | null;
+    objectType: string | null;
+    category: string | null;
+    landCategory: string | null;
+    cadastralCost: number | null;
+    lat: number | null;
+    lng: number | null;
+  } | null;
+}
+export interface PreviewScore {
+  readiness: number;
+  tips: { points: number; title: string; text: string }[];
+  pitfalls: number;
+  blocking: number;
+}
+export const apiSuggestAddress = (q: string) => call<AddressSuggestion[]>("GET", `/api/address/suggest?q=${enc(q)}`);
+export const apiCadastre = (number: string) => call<CadastreLookup>("GET", `/api/cadastre/${enc(number)}`);
+export const apiPreview = (type: PropertyType, values: Values, photosCount: number) =>
+  call<PreviewScore>("POST", "/api/objects/preview", { type, values, photosCount });

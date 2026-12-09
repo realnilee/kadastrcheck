@@ -85,6 +85,7 @@ export function ReportView({ object, report }: { object: PropertyObject; report:
         <div className="grid">
           <div className="card">
             <h2>{r.advantages}</h2>
+            {report.advantages.length === 0 ? <p className="mut small">{T.live.noAdvantages}</p> : null}
             {report.advantages.map((a) => (
               <div className="issue" key={a.title}>
                 <div className="dot ok">✓</div>

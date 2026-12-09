@@ -19,9 +19,11 @@ const ADDRESS = `Казань, ул. Баумана, ${HOUSE}`;
 const ROW = `Баумана ${HOUSE}`;
 
 test("полный путь собственника и покупателя через backend-v2", async ({ page, browser }) => {
-  // Вход демо-аккаунтом (пароль уже подставлен в форму)
+  // Вход демо-аккаунтом
   await page.goto("/");
   await page.getByLabel("Почта").fill("demo@kadastrio.ru");
+  // С бэкендом пароль не подставлен заранее (у настоящего кабинета свой пароль)
+  await page.getByLabel("Пароль").fill("12345678");
   await page.getByRole("button", { name: "Войти" }).click();
   await expect(page).toHaveURL(/\/objects$/);
   await expect(page.locator("h1").first()).toHaveText("Добрый день, Анна");

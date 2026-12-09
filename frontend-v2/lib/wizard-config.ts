@@ -44,18 +44,18 @@ export interface FieldDef {
 
 export const FIELDS: FieldDef[] = [
   // Основное: для всех типов
-  { key: "address", label: "Адрес", kind: "text", step: "basic", placeholder: "Москва, ул. Тверская, 18", hint: "Покажем на карте и оценим окружение.", rule: rules.address, required: true, weight: 10, tip: "Укажите адрес" },
-  { key: "area", label: "Площадь, м²", kind: "text", step: "basic", half: true, placeholder: "120", rule: rules.area, weight: 8, tip: "Укажите площадь" },
-  { key: "price", label: "Цена, ₽", kind: "text", step: "basic", half: true, placeholder: "18 500 000", rule: rules.money, weight: 10, tip: "Укажите цену" },
-  { key: "cadastral", label: "Кадастровый номер", kind: "text", step: "basic", placeholder: "77:01:0001001:1234", hint: "Пока вводится вручную. Автоподтяжка из ЕГРН появится позже.", rule: rules.cadastral, weight: 6, tip: "Добавьте кадастровый номер" },
+  { key: "address", label: "Адрес", kind: "text", step: "basic", placeholder: "Например: Москва, ул. Тверская, 18", hint: "Покажем на карте и оценим окружение.", rule: rules.address, required: true, weight: 10, tip: "Укажите адрес" },
+  { key: "area", label: "Площадь, м²", kind: "text", step: "basic", half: true, placeholder: "например, 120", rule: rules.area, weight: 8, tip: "Укажите площадь" },
+  { key: "price", label: "Цена, ₽", kind: "text", step: "basic", half: true, placeholder: "например, 18 500 000", rule: rules.money, weight: 10, tip: "Укажите цену" },
+  { key: "cadastral", label: "Кадастровый номер", kind: "text", step: "basic", placeholder: "например, 77:01:0001001:1234", hint: "Есть в выписке ЕГРН, договоре или свидетельстве о собственности.", rule: rules.cadastral, weight: 6, tip: "Добавьте кадастровый номер" },
 
   // Основное: частная
-  { key: "floors", label: "Этаж / этажность", kind: "text", step: "basic", types: ["private"], placeholder: "5/9", rule: rules.floors, weight: 4, tip: "Укажите этаж и этажность" },
+  { key: "floors", label: "Этаж / этажность", kind: "text", step: "basic", types: ["private"], placeholder: "например, 5/9", rule: rules.floors, weight: 4, tip: "Укажите этаж и этажность" },
 
   // Основное: коммерческая
   { key: "premisesKind", label: "Вид помещения", kind: "select", step: "basic", types: ["commercial"], half: true, options: ["Офис", "Торговое", "Склад", "Свободного назначения"], weight: 5, tip: "Выберите вид помещения" },
-  { key: "power", label: "Электрическая мощность, кВт", kind: "text", step: "basic", types: ["commercial"], half: true, placeholder: "40", rule: rules.power, weight: 4, tip: "Укажите электрическую мощность" },
-  { key: "noi", label: "Доход в месяц (NOI), ₽", kind: "text", step: "basic", types: ["commercial"], placeholder: "260 000", rule: rules.money, weight: 6, tip: "Укажите доход в месяц (NOI)" },
+  { key: "power", label: "Электрическая мощность, кВт", kind: "text", step: "basic", types: ["commercial"], half: true, placeholder: "например, 40", rule: rules.power, weight: 4, tip: "Укажите электрическую мощность" },
+  { key: "noi", label: "Доход в месяц (NOI), ₽", kind: "text", step: "basic", types: ["commercial"], placeholder: "например, 260 000", rule: rules.money, weight: 6, tip: "Укажите доход в месяц (NOI)" },
 
   // Основное: инвестиционная
   { key: "format", label: "Формат", kind: "select", step: "basic", types: ["investment"], half: true, options: ["Эко-отель / экопарк", "Строительство", "Перепродажа"], weight: 5, tip: "Выберите формат" },
@@ -63,7 +63,7 @@ export const FIELDS: FieldDef[] = [
   { key: "raise", label: "Сколько нужно привлечь, ₽ и на что", kind: "textarea", step: "basic", types: ["investment"], placeholder: "Например: 120 млн ₽ на строительство второй очереди", rule: rules.description, weight: 8, tip: "Опишите, сколько и на что нужно привлечь" },
 
   // Юридическое
-  { key: "owners", label: "Число собственников", kind: "text", step: "legal", types: ["private"], placeholder: "1", rule: rules.owners, weight: 4, tip: "Укажите число собственников" },
+  { key: "owners", label: "Число собственников", kind: "text", step: "legal", types: ["private"], placeholder: "например, 1", rule: rules.owners, weight: 4, tip: "Укажите число собственников" },
   { key: "minors", label: "Есть несовершеннолетние собственники или прописанные", kind: "checkbox", step: "legal", types: ["private"], weight: 0 },
   { key: "matcap", label: "Куплена с материнским капиталом или в ипотеку", kind: "checkbox", step: "legal", types: ["private"], weight: 0 },
   { key: "tenants", label: "Арендаторы и договоры", kind: "select", step: "legal", types: ["commercial"], options: ["Есть арендатор, договор действует", "Свободно"], weight: 7, tip: "Укажите договоры аренды" },
@@ -72,7 +72,7 @@ export const FIELDS: FieldDef[] = [
 
   // Документы и фото: для всех типов
   { key: "hasEgrn", label: "Есть выписка ЕГРН", kind: "checkbox", step: "docs", weight: 10, tip: "Загрузите выписку ЕГРН" },
-  { key: "photos", label: "Сколько фото готово", kind: "text", step: "docs", placeholder: "8", hint: "Число обновляется, когда вы загружаете фото ниже; его можно поправить вручную.", rule: rules.photos, weight: 8, tip: "Не меньше 8 фото", filled: (v) => Number(String(v ?? "").trim()) >= 8 },
+  { key: "photos", label: "Сколько фото готово", kind: "text", step: "docs", placeholder: "например, 8", hint: "Число обновляется, когда вы загружаете фото ниже; его можно поправить вручную.", rule: rules.photos, weight: 8, tip: "Не меньше 8 фото", filled: (v) => Number(String(v ?? "").trim()) >= 8 },
 ];
 
 export function fieldsFor(type: PropertyType, step: FieldStep): FieldDef[] {

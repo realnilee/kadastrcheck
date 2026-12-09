@@ -13,6 +13,7 @@ import asyncio
 import logging
 
 from . import config, db
+from .field_config import parse_number
 from .services import ai_texts, llm_provider
 from .services import location as loc_svc
 
@@ -64,7 +65,7 @@ async def update_location(obj: dict, *, force: bool = False) -> None:
         return
     db.set_location_status(obj["id"], "pending")
     try:
-        geo = await loc_svc.geocode(address)
+        geo = _picked_coordinates(obj["values"], address) or await loc_svc.geocode(address)
     except loc_svc.LocationError as e:
         log.warning("Геокодинг %s не удался: %s", obj["id"], e)
         db.save_location(obj["id"], status="failed", address=address, lat=None, lng=None,
@@ -86,6 +87,14 @@ async def update_location(obj: dict, *, force: bool = False) -> None:
     }
     db.save_location(obj["id"], status="ok", address=address, lat=geo["lat"], lng=geo["lng"],
                      geocoded_address=geo["display_name"], location=surroundings)
+
+
+def _picked_coordinates(values: dict, address: str) -> dict | None:
+    """Адрес выбран из подсказки — координаты уже точные, геокодер (и его ошибки) не нужен."""
+    lat, lng = parse_number(values.get("lat")), parse_number(values.get("lng"))
+    if lat is None or lng is None:
+        return None
+    return {"lat": lat, "lng": lng, "display_name": address, "address": {}, "exact": True}
 
 
 async def update_ai(obj: dict, *, force: bool = False) -> None:

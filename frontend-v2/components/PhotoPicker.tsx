@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { apiLive } from "@/lib/api-client";
 import { MAX_PHOTOS, toThumb } from "@/lib/photos";
 import { T } from "@/lib/texts";
 
@@ -64,7 +65,7 @@ export function PhotoPicker({ photos, onChange }: { photos: string[]; onChange: 
           ))}
         </ul>
       ) : null}
-      <p className="hint">{t.note}</p>
+      <p className="hint">{apiLive ? T.live.wizard.photos : t.note}</p>
     </div>
   );
 }

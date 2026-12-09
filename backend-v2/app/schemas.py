@@ -299,10 +299,61 @@ class TelegramLink(ApiModel):
 class FieldDefOut(ApiModel):
     key: str
     label: str
-    kind: Literal["text", "textarea", "select", "checkbox"]
+    kind: Literal["text", "textarea", "select", "checkbox", "hidden"]
     step: Literal["basic", "legal", "docs"]
     types: list[PropertyType] | None = None
     options: list[str] | None = None
     required: bool = False
     weight: int
     group: str
+
+
+# --- адреса, кадастр, предварительный балл ---
+
+
+class AddressSuggestion(ApiModel):
+    value: str
+    lat: float | None = None
+    lng: float | None = None
+    exact: bool = False  # найден дом, а не улица или город
+    cadastral: str | None = None
+    source: str
+
+
+class CadastreData(ApiModel):
+    cadastral: str | None = None
+    address: str | None = None
+    area_m2: float | None = None
+    purpose: str | None = None
+    object_type: str | None = None
+    category: str | None = None
+    land_category: str | None = None
+    cadastral_cost: float | None = None
+    floors: str | None = None
+    year_built: str | None = None
+    status: str | None = None
+    lat: float | None = None
+    lng: float | None = None
+
+
+class CadastreLookup(ApiModel):
+    found: bool
+    source: str | None = None
+    data: CadastreData | None = None
+    message: str | None = None
+
+
+class PreviewInput(ApiModel):
+    type: PropertyType
+    values: dict[str, FieldValue] = Field(default_factory=dict)
+    photos_count: int = Field(default=0, ge=0, le=50)
+
+
+class PreviewOut(ApiModel):
+    """Балл по тем же правилам, что в отчёте, — для боковой панели мастера."""
+
+    readiness: int
+    breakdown: list[ReportScoreItem]
+    tips: list[ReportImprovement]
+    pitfalls: int
+    blocking: int
