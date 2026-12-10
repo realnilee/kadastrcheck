@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { PNG, signIn } from "./helpers";
+import { MOCK_ONLY_REASON, SKIP_MOCK_ONLY, PNG, signIn } from "./helpers";
+
+test.skip(SKIP_MOCK_ONLY, MOCK_ONLY_REASON);
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);
@@ -57,4 +59,21 @@ test("объект с фото создаётся и получает публи
 test("черновик не получает публичную страницу", async ({ page }) => {
   await page.goto("/o/house-12");
   await expect(page.locator("h1")).toHaveText("Страница пока не готова");
+});
+
+test("при нехватке места в браузере сохранение не падает, а объясняет причину", async ({ page }) => {
+  // Забиваем localStorage до отказа: сначала крупными кусками, затем мелкими, чтобы не осталось места даже под черновик
+  await page.evaluate(() => {
+    for (const size of [100_000, 10_000, 1_000, 100, 10, 1]) {
+      const chunk = "x".repeat(size);
+      try {
+        for (let i = 0; i < 100_000; i++) localStorage.setItem(`filler-${size}-${i}`, chunk);
+      } catch {
+        /* место закончилось, переходим к меньшему куску */
+      }
+    }
+  });
+  await page.getByText("Частная", { exact: false }).first().click();
+  await page.getByRole("button", { name: "Сохранить черновик" }).click();
+  await expect(page.locator("p[role=alert]")).toContainText("закончилось место");
 });

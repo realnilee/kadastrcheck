@@ -73,6 +73,9 @@ hr{border:0;border-top:1px solid var(--line);margin:20px 0}
 .px u.f{background:linear-gradient(#9cc9e8,#2b7bbf)}.px i.hot u.f{background:linear-gradient(#fff,#2b7bbf)}
 .px em{position:absolute;top:100%;margin-top:7px;left:0;right:0;text-align:center;font-size:12px;color:var(--mut);font-style:normal}
 .px .tip{position:absolute;left:50%;transform:translate(-50%,-4px);bottom:100%;background:#eceef2;color:#111;border-radius:8px;padding:4px 9px;font-size:12px;white-space:nowrap;z-index:2}.px .tip b{display:block;font-size:13px}
+/* График на всю ширину карточки; сегодняшний столбец — тёплым оттенком, чтобы отличался от остальных */
+.px.wide{gap:6px}.px.wide i{max-width:none}
+.px.wide i.hot u.f{background:linear-gradient(#ffd9bd,#e8834a)}.px.wide i.hot em{color:var(--fg);font-weight:600}
 .meter{display:flex;gap:3px}.meter u{flex:1;height:18px;border-radius:2px;background:#262a31;text-decoration:none}
 .meter u.f{background:linear-gradient(#2b7bbf,#9cc9e8)}.meter u.w{background:var(--warn)}.meter u.b{background:var(--bad)}
 .meter.sm u{height:10px}.meter.lg u{height:26px}
@@ -144,7 +147,14 @@ table.t{width:100%;border-collapse:collapse}
 .chatc .u,.m.me{align-self:flex-end;background:#eceef2;color:#111;border-radius:10px;padding:8px 12px;max-width:84%}
 .chatc .a,.m.bot{background:#20242a;border-radius:10px;padding:10px 12px;max-width:92%;font-size:13px;align-self:flex-start}
 .chatc .a small{display:block;color:var(--mut);margin-top:6px;font-size:12px}
-.sug{display:flex;gap:6px;flex-wrap:wrap}.sug span{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
+.sug{display:flex;gap:6px;flex-wrap:wrap}.sug span,.sug button{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;background:none;color:inherit;font:inherit;font-size:12px}
+.sug button:hover:not(:disabled){border-color:var(--acc,#2b7bbf)}.sug button:disabled{opacity:.5;cursor:default}
+.chatc .msgs{display:flex;flex-direction:column;gap:10px;max-height:320px;overflow:auto;padding-right:2px}
+.chatc .u{font-size:13px}
+form.inp input{flex:1;min-width:0;background:none;border:0;color:var(--fg);font:inherit;font-size:13px;outline:none}
+form.inp button{width:30px;height:30px;border-radius:8px;border:0;background:linear-gradient(135deg,#2b7bbf,#0b2a55);display:grid;place-items:center;color:#fff;cursor:pointer;flex:none}
+form.inp button:disabled{opacity:.5;cursor:default}
+form.inp:focus-within{border-color:#2b7bbf}
 .inp{display:flex;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;color:var(--mut);justify-content:space-between;align-items:center}
 .inp i{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#2b7bbf,#0b2a55);display:grid;place-items:center;color:#fff;font-style:normal}
 
@@ -343,6 +353,17 @@ main:focus{outline:none}
 .realmap .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.7)}
 .realmap .leaflet-control-attribution{background:#000a;color:#9aa;font-size:12px}.realmap .leaflet-control-attribution a{color:#9cc9e8}
 .realmap .leaflet-popup-content-wrapper{background:var(--card2);color:var(--fg)}.realmap .leaflet-popup-tip{background:var(--card2)}.realmap .leaflet-popup-content a{color:var(--info);font-weight:600}
+/* Карта на «Моих объектах» занимает всю карточку; подпись OSM — в заголовке карточки */
+.mapcard{display:flex;flex-direction:column}
+.mapcard .osm{font-size:11px;font-weight:400;color:var(--mut);text-decoration:none}.mapcard .osm:hover{color:var(--fg)}
+.mapfill{flex:1;position:relative;display:flex;flex-direction:column;min-height:260px}
+.mapfill>.realmap,.mapfill>.mapbox{flex:1;height:auto;min-height:260px}
+.nogeo{position:absolute;z-index:500;right:10px;top:10px;max-width:min(60%,280px);background:#0b0c0ee6;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;backdrop-filter:blur(4px)}
+.nogeo b{display:block;font-size:12px;color:var(--warn);margin-bottom:4px}
+.nogeo ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;max-height:140px;overflow:auto}
+.nogeo li{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.nogeo li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nogeo a{color:var(--info,#9cc9e8);flex:none;text-decoration:none}.nogeo a:hover{text-decoration:underline}
 .geo-pin i{display:block;width:18px;height:18px;border-radius:50%;background:var(--bad);border:3px solid #fff;box-shadow:0 0 0 2px #0006}
 .geo-pin i.g{background:var(--ok)}
 
@@ -365,3 +386,7 @@ main:focus{outline:none}
   .chatbtn{padding:10px 14px;font-size:14px;bottom:12px;right:12px}
   .pubwrap{padding-bottom:72px}
 }
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skel{background:linear-gradient(90deg,#171a1f 25%,#20242a 50%,#171a1f 75%);background-size:200% 100%;animation:skel 1.4s linear infinite;border-radius:10px}
+@keyframes skel{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}

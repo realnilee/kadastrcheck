@@ -29,8 +29,8 @@ const store = createStore<StoredObject>("kadastrio_objects");
 export const useStoredObjects = store.useList;
 export { useHydrated };
 
-export function saveObject(obj: StoredObject): void {
-  store.write([obj, ...store.read().filter((o) => o.id !== obj.id)]);
+export function saveObject(obj: StoredObject): boolean {
+  return store.write([obj, ...store.read().filter((o) => o.id !== obj.id)]);
 }
 
 export function removeObject(id: string): void {

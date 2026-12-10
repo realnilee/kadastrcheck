@@ -1,10 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import type { GeoPin } from "@/components/RealMap";
 import { useObjects } from "@/lib/cabinet";
 import { T } from "@/lib/texts";
+import Link from "next/link";
+import { draftPath, editPath, objectPath } from "@/lib/paths";
 
 const RealMap = dynamic(() => import("@/components/RealMap"), { ssr: false, loading: () => <div className="realmap" /> });
 
@@ -18,38 +20,38 @@ const SPOTS = [
   { left: 62, top: 82 },
 ];
 
-/** Схематичная карта-заглушка с переключателем «все / пробелы». Позже заменяется на Leaflet вместе с проектом Коли. */
+/** Карта объектов: Leaflet, если есть координаты, иначе схема. */
 export function MapStub() {
   const objects = useObjects();
-  const [gapsOnly, setGapsOnly] = useState(false);
-  const filtered = gapsOnly ? objects.filter((o) => o.readiness < 60) : objects;
-  const shown = filtered.slice(0, SPOTS.length);
+  const shown = objects.slice(0, SPOTS.length);
   // Настоящая карта, когда у объектов есть координаты; иначе схема-заглушка
-  const geo = useMemo<GeoPin[]>(
-    () =>
-      filtered.flatMap((o) =>
+  // Мемоизирует React Compiler (метки не пересоздаются без изменения объектов)
+  const geo: GeoPin[] = objects.flatMap((o) =>
         o.lat != null && o.lng != null
-          ? [{ id: o.id, label: `${o.shortTitle} · ${o.readiness}`, lat: o.lat, lng: o.lng, good: o.readiness >= 60, href: o.status === "draft" ? `/new?draft=${o.id}` : `/objects/${o.id}` }]
+          ? [{ id: o.id, label: `${o.shortTitle} · ${o.readiness}`, lat: o.lat, lng: o.lng, good: o.readiness >= 60, href: o.status === "draft" ? draftPath(o.id) : objectPath(o.id) }]
           : [],
-      ),
-    [filtered],
-  );
-  const noCoords = filtered.length - geo.length;
+      );
+  // Объекты, которые нельзя поставить на карту: адрес не найден геокодером или не заполнен
+  const missing = objects.filter((o) => o.lat == null || o.lng == null);
 
   return (
     <>
-      <div className="seg" role="group" aria-label={T.objects.map.title} style={{ marginBottom: 8 }}>
-        <button type="button" className={gapsOnly ? undefined : "on"} aria-pressed={!gapsOnly} onClick={() => setGapsOnly(false)}>
-          {T.objects.map.all}
-        </button>
-        <button type="button" className={gapsOnly ? "on" : undefined} aria-pressed={gapsOnly} onClick={() => setGapsOnly(true)}>
-          {T.objects.map.gaps}
-        </button>
-      </div>
       {geo.length ? (
         <>
-          <RealMap pins={geo} />
-          {noCoords > 0 ? <p className="hint">{T.ux.map.noCoords(noCoords)}</p> : null}
+          <RealMap pins={geo} attribution={false} />
+          {missing.length ? (
+            <div className="nogeo" role="note">
+              <b>{T.ux.map.missingTitle}</b>
+              <ul>
+                {missing.map((o) => (
+                  <li key={o.id}>
+                    <span>{o.values?.address?.toString().trim() || o.place || o.shortTitle}</span>
+                    <Link href={o.status === "draft" ? draftPath(o.id) : editPath(o.id)}>{T.ux.map.fixAddress}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </>
       ) : (
       <div className="mapbox">

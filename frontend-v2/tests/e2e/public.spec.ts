@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { MOCK_ONLY_REASON, SKIP_MOCK_ONLY } from "./helpers";
+
+test.skip(SKIP_MOCK_ONLY, MOCK_ONLY_REASON);
 
 test("публичная страница открывается без входа, заявка отправляется", async ({ page }) => {
   await page.goto("/o/office-tverskaya");

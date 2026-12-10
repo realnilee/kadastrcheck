@@ -41,6 +41,8 @@ async function get<T>(path: string): Promise<T | null> {
   } catch {
     throw new ApiError(0, "Не удалось связаться с сервером. Проверьте, что бэкенд запущен.");
   }
+  // Сессия закончилась или её нет: возвращаем на экран входа вместо страницы ошибки
+  if (res.status === 401) redirect("/");
   if (res.status === 404) return null;
   // Сессия истекла или cookie нет: на экран входа (redirect бросает исключение и прерывает рендер)
   if (res.status === 401) redirect("/?expired=1");

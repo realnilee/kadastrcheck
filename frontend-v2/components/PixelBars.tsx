@@ -11,6 +11,7 @@ export function PixelBars({
   height = 34,
   unit = 3,
   tipLabel = "",
+  wide = false,
   style,
 }: {
   values: number[];
@@ -20,12 +21,14 @@ export function PixelBars({
   height?: number;
   unit?: number;
   tipLabel?: string;
+  /** Столбцы на всю ширину карточки, без ограничения ширины */
+  wide?: boolean;
   style?: CSSProperties;
 }) {
-  const max = Math.max(...values);
+  const max = Math.max(1, ...values);
   const vars: Vars = { "--h": `${height}px`, "--u": `${unit}px`, ...style };
   return (
-    <div className="px" style={vars}>
+    <div className={wide ? "px wide" : "px"} style={vars}>
       {values.map((x, i) => {
         const on = Math.round((x / max) * rows);
         return (

@@ -11,3 +11,7 @@ export const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
+
+/** Тесты режима моков: данные из браузера и демо-объекты. С настоящим бэкендом они не имеют смысла. */
+export const SKIP_MOCK_ONLY = Boolean(process.env.BACKEND_V2 || process.env.LIVE_API);
+export const MOCK_ONLY_REASON = "тест режима моков; при BACKEND_V2/LIVE_API проверяется backend.spec.ts / live.spec.ts";

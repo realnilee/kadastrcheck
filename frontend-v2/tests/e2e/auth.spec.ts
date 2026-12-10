@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { MOCK_ONLY_REASON, SKIP_MOCK_ONLY } from "./helpers";
+
+test.skip(SKIP_MOCK_ONLY, MOCK_ONLY_REASON);
 
 test("кабинет закрыт без входа и открывается после входа", async ({ page }) => {
   await page.goto("/objects");
@@ -31,4 +34,15 @@ test("регистрация подставляет имя, выход закр�
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/leads");
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("повреждённые данные в хранилище не ломают экран", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    localStorage.setItem("kadastrio_session_v2", JSON.stringify([{ email: "a@b.co" }]));
+    localStorage.setItem("kadastrio_objects", '{"это":"не список"}');
+    localStorage.setItem("kadastrio_leads", "не json");
+  });
+  await page.goto("/objects");
+  await expect(page.locator("table.t tbody tr")).toHaveCount(4);
 });

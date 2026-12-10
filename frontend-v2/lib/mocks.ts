@@ -100,10 +100,11 @@ export const mockDashboard: Dashboard = {
   gapsCount: 2,
   views: 126,
   viewsDelta: "↑ 12%",
+  // Последние 14 дней, последний столбец — сегодня (как считает бэкенд)
   leadsByDay: {
-    labels: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
-    values: [5, 9, 16, 7, 11, 4, 6],
-    hotIndex: 2,
+    labels: lastDaysLabels(14),
+    values: [3, 6, 4, 8, 5, 2, 3, 5, 9, 16, 7, 11, 4, 6],
+    hotIndex: 13,
   },
   sources: [
     { label: "Страница", share: 38, color: "#2b7bbf" },
@@ -285,3 +286,12 @@ export const mockChatQuestions: ChatQuestion[] = [
   { text: "Можно ли посмотреть объект в выходные", count: 3 },
   { text: "Есть ли выписка ЕГРН", count: 3 },
 ];
+
+/** Подписи последних n дней: число месяца, у понедельника ещё и день недели. */
+function lastDaysLabels(n: number): string[] {
+  const wd = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.now() - (n - 1 - i) * 86_400_000);
+    return d.getDay() === 1 ? `${wd[1]} ${d.getDate()}` : String(d.getDate());
+  });
+}

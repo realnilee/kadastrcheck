@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { MOCK_ONLY_REASON, SKIP_MOCK_ONLY, signIn } from "./helpers";
+
+test.skip(SKIP_MOCK_ONLY, MOCK_ONLY_REASON);
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);
@@ -64,8 +66,29 @@ test("запрос юристу требует выбрать объект", asy
   await page.keyboard.press("Escape");
 });
 
-test("на карте показаны объекты с координатами, фильтр оставляет объекты с пробелами", async ({ page }) => {
+test("карта: все объекты с координатами, без подписи поверх карты", async ({ page }) => {
   await expect(page.locator(".leaflet-marker-icon")).toHaveCount(4);
-  await page.getByRole("button", { name: "С пробелами" }).click();
-  await expect(page.locator(".leaflet-marker-icon")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "С пробелами" })).toHaveCount(0);
+  // Поверх карты подписи нет; «© OpenStreetMap» (условие лицензии) — в заголовке карточки
+  await expect(page.locator(".mapcard .leaflet-control-attribution")).toHaveCount(0);
+  await expect(page.locator(".mapcard .osm")).toHaveText("© OpenStreetMap");
+  await expect(page.getByText("Без координат")).toHaveCount(0);
 });
+
+test("график заявок: 14 дней, сегодняшний столбец выделен", async ({ page }) => {
+  const bars = page.locator(".px.wide > i");
+  await expect(bars).toHaveCount(14);
+  await expect(bars.last()).toHaveClass(/hot/);
+  await expect(bars.last().locator("em")).toHaveText(new RegExp(`${new Date().getDate()}$`));
+});
+
+test("ИИ-менеджер: вопросы кликабельны, свободный вопрос отправляется (демо-режим)", async ({ page }) => {
+  const box = page.locator(".chatc");
+  await box.getByRole("button", { name: "Что исправить в первую очередь?" }).click();
+  await expect(box.locator(".msgs .u").last()).toHaveText("Что исправить в первую очередь?");
+  await expect(box.locator(".msgs .a").last()).toContainText("демо-режиме");
+  await box.getByLabel("Спросите про объекты…").fill("Как продать быстрее?");
+  await box.getByLabel("Спросите про объекты…").press("Enter");
+  await expect(box.locator(".msgs .u").last()).toHaveText("Как продать быстрее?");
+});
+

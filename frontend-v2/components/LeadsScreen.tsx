@@ -165,6 +165,7 @@ export function LeadsScreen({
           <div className="card" style={{ marginTop: 12 }}>
             <h2>{t.questions.title}</h2>
             <p className="mut small">{t.questions.hint}</p>
+            {allQuestions.length === 0 ? <p className="mut">{t.questions.empty}</p> : null}
             {allQuestions.slice(0, 8).map((q) => (
               <div className="q" key={q.text}>
                 <span>«{q.text}»</span>

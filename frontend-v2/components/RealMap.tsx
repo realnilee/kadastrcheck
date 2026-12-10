@@ -14,12 +14,18 @@ export interface GeoPin {
 }
 
 /** Настоящая карта (Leaflet + OpenStreetMap) с метками объектов. Тайлы грузятся с tile.openstreetmap.org. */
-export default function RealMap({ pins, maxZoom = 12, label = "Карта объектов" }: { pins: GeoPin[]; maxZoom?: number; label?: string }) {
+/**
+ * attribution=false — подпись не рисуется поверх карты; тогда страница обязана показать
+ * «© OpenStreetMap» рядом с картой сама (условие лицензии OSM), см. MapStub.
+ */
+export default function RealMap({ pins, maxZoom = 12, label = "Карта объектов", attribution = true }: { pins: GeoPin[]; maxZoom?: number; label?: string; attribution?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!box.current || !pins.length) return;
-    const map = L.map(box.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false });
+    const map = L.map(box.current, { zoomControl: true, attributionControl: attribution, scrollWheelZoom: false });
+    // Подпись Leaflet без флажка (по умолчанию в префиксе стоит флаг); ссылка на OpenStreetMap остаётся — её требует лицензия
+    if (attribution) map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>');
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
       attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
@@ -41,7 +47,7 @@ export default function RealMap({ pins, maxZoom = 12, label = "Карта объ
     return () => {
       map.remove();
     };
-  }, [pins, maxZoom]);
+  }, [pins, maxZoom, attribution]);
 
   return <div ref={box} className="realmap" role="region" aria-label={label} />;
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { MapStub } from "@/components/MapStub";
+import { OwnerAssistant } from "@/components/OwnerAssistant";
 import { ObjectsKpis } from "@/components/ObjectsKpis";
 import { ObjectsTable } from "@/components/ObjectsTable";
 import { PixelBars } from "@/components/PixelBars";
@@ -43,10 +44,11 @@ export default async function ObjectsPage() {
         <div className="card">
           <div className="hd">
             {t.leadsByDay}
-            <span className="chip">{T.ux.objects.periodLabel}</span>
+            <span className="chip">{T.ux.objects.chartPeriodLabel}</span>
           </div>
           <div style={{ height: 34 }} />
           <PixelBars
+            wide
             values={d.leadsByDay.values}
             labels={d.leadsByDay.labels}
             hot={d.leadsByDay.hotIndex}
@@ -92,31 +94,18 @@ export default async function ObjectsPage() {
       </div>
 
       <div className="m2">
-        <div className="card deep">
+        <div className="card deep mapcard">
           <div className="hd">
             {t.map.title}
+            <a className="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              {T.ux.map.attribution}
+            </a>
           </div>
-          <MapStub />
-        </div>
-        <div className="card chatc">
-          <div className="hd" style={{ marginBottom: 0 }}>
-            {t.chat.title}
-          </div>
-          <div className="u">{t.chat.user}</div>
-          <div className="a">
-            {t.chat.answer}
-            <small>{t.chat.source}</small>
-          </div>
-          <div className="sug">
-            {t.chat.suggestions.map((s) => (
-              <span key={s}>{s}</span>
-            ))}
-          </div>
-          <div className="inp">
-            {t.chat.placeholder}
-            <i>➤</i>
+          <div className="mapfill">
+            <MapStub />
           </div>
         </div>
+        <OwnerAssistant />
       </div>
     </>
   );

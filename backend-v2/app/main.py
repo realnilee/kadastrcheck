@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config, db, errors, jobs
-from .routers import auth, geo, leads, meta, objects, public, telegram
+from .routers import assistant, auth, geo, leads, meta, objects, public, telegram
 from .services import knowledge
 from .services import telegram as tg
 
@@ -71,5 +71,5 @@ async def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, geo.router, objects.router, public.router, leads.router, telegram.router, meta.router):
+for r in (auth.router, geo.router, objects.router, public.router, leads.router, telegram.router, assistant.router, meta.router):
     app.include_router(r, prefix="/api")

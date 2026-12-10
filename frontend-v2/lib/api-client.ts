@@ -71,6 +71,8 @@ export const apiRegenerateTexts = (id: string) => call("POST", `/api/objects/${e
 export const apiCreateLead = (objectId: string, lead: { name: string; contact: string; role: LeadRole }, source = "page") =>
   call("POST", `/api/public/objects/${enc(objectId)}/leads`, { ...lead, consent: true, source });
 export const apiAsk = (objectId: string, message: string) => call<ChatAnswer>("POST", `/api/public/objects/${enc(objectId)}/chat`, { message });
+// ИИ-менеджер собственника в кабинете (по всем его объектам)
+export const apiAssistant = (message: string) => call<ChatAnswer>("POST", "/api/assistant", { message });
 export const apiTrackView = (objectId: string) => call("POST", `/api/public/objects/${enc(objectId)}/view`);
 
 // Заявки

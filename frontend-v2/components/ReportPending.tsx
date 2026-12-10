@@ -7,6 +7,7 @@ import { TopTools } from "@/components/TopTools";
 import { readinessLabels, statusChip, statusLabels, T, typeChip, typeLabels } from "@/lib/texts";
 import { readinessLevel, type PropertyObject } from "@/lib/types";
 import { fieldsFor, missingTips, STEPS } from "@/lib/wizard-config";
+import { editPath } from "@/lib/paths";
 
 const r = T.report;
 const p = T.ux.preview;
@@ -65,7 +66,7 @@ export function ReportPending({ object }: { object: PropertyObject }) {
               </div>
             ))}
             {tips.length ? (
-              <Link className="btn pri" href={`/new?edit=${object.id}`} style={{ marginTop: 8 }}>
+              <Link className="btn pri" href={editPath(object.id)} style={{ marginTop: 8 }}>
                 {p.edit}
               </Link>
             ) : null}

@@ -10,6 +10,7 @@ import { useCabinet, useObjects } from "@/lib/cabinet";
 import { buildListing } from "@/lib/listing";
 import { T } from "@/lib/texts";
 import { toast } from "@/lib/toast";
+import { editPath, publicPath } from "@/lib/paths";
 
 /** Кнопки на странице объекта: публичная страница, публикация (с бэкендом), изменение данных, удаление с отменой. */
 export function ObjectActions({ id }: { id: string }) {
@@ -37,7 +38,7 @@ export function ObjectActions({ id }: { id: string }) {
   return (
     <div className="row" style={{ flexDirection: "column", alignItems: "stretch" }}>
       {hasPage ? (
-        <Link className="btn pri" href={`/o/${id}`}>
+        <Link className="btn pri" href={publicPath(id)}>
           {T.report.publicPage}
         </Link>
       ) : (
@@ -51,7 +52,7 @@ export function ObjectActions({ id }: { id: string }) {
           {object.status === "published" ? T.live.unpublish : T.live.publish}
         </button>
       ) : null}
-      <Link className="btn" href={`/new?edit=${id}`}>
+      <Link className="btn" href={editPath(id)}>
         <Icon name="edit" /> {T.report.editData}
       </Link>
       <button

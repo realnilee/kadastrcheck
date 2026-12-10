@@ -277,6 +277,12 @@ class ChatResponse(ApiModel):
     answered_by: Literal["quick", "llm", "fallback"]
 
 
+class AssistantConfig(ApiModel):
+    """ИИ-менеджер в кабинете: приветствие и готовые вопросы (ответы на них — из отчётов, без LLM)."""
+    greeting: str
+    quick: list[str]
+
+
 # --- telegram ---
 
 

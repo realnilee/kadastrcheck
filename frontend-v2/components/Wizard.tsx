@@ -356,7 +356,7 @@ function WizardForm({ draft, editing }: { draft?: StoredObject; editing: boolean
     };
     if (!apiLive) {
       const id = draft?.id ?? newObjectId();
-      saveObject({ id, type, values, photos, step, status: nextStatus, updatedAt: Date.now() });
+      if (!saveObject({ id, type, values, photos, step, status: nextStatus, updatedAt: Date.now() })) return setError(w.errorStorage);
       return done(id);
     }
     // С бэкендом: объект и фото сохраняются на сервере, он же заново проверяет поля и считает балл

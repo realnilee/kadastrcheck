@@ -17,7 +17,9 @@ export function createStore<T>(key: string) {
     if (raw === rawCache) return listCache;
     rawCache = raw;
     try {
-      listCache = raw ? (JSON.parse(raw) as T[]) : EMPTY;
+      const parsed: unknown = raw ? JSON.parse(raw) : EMPTY;
+      // Повреждённые или чужие данные (не список) игнорируем, чтобы экраны не падали
+      listCache = Array.isArray(parsed) ? (parsed as T[]) : EMPTY;
     } catch {
       listCache = EMPTY;
     }
@@ -35,10 +37,15 @@ export function createStore<T>(key: string) {
 
   return {
     read,
-    /** Записывает весь список и сообщает подписчикам. */
-    write(list: T[]): void {
-      window.localStorage.setItem(key, JSON.stringify(list));
+    /** Записывает весь список и сообщает подписчикам. false, если браузер отказал (например, закончилось место). */
+    write(list: T[]): boolean {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(list));
+      } catch {
+        return false;
+      }
       window.dispatchEvent(new Event(event));
+      return true;
     },
     useList(): T[] {
       return useSyncExternalStore(subscribe, read, () => EMPTY);

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useCabinet, useLeadRows, useObjects } from "@/lib/cabinet";
 import { T } from "@/lib/texts";
+import { draftPath, objectPath } from "@/lib/paths";
 
 const s = T.ux.search;
 export const OPEN_SEARCH = "kadastrio-open-search";
@@ -67,7 +68,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         group: s.objects,
         label: o.title,
         sub: `${o.place} · ${o.priceLabel}`,
-        href: o.status === "draft" ? `/new?draft=${o.id}` : `/objects/${o.id}`,
+        href: o.status === "draft" ? draftPath(o.id) : objectPath(o.id),
         extra: typeof o.values?.address === "string" ? o.values.address : "",
       })),
       ...leads.map((l) => ({

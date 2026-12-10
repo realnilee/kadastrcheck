@@ -15,7 +15,7 @@ export function LiveListing({ id, demo }: { id: string; demo: PropertyObject | n
   const stored = useStoredObjects().find((o) => o.id === id);
   if (!hydrated) return <div className="card mut" style={{ margin: 24 }}>{T.wizard.loading}</div>;
 
-  const object = stored ? (stored.deleted ? null : { ...toPropertyObject(stored), place: demo?.place ?? "" }) : demo;
+  const object = stored ? (stored.deleted ? null : { ...toPropertyObject(stored), place: demo?.place ?? "", lat: demo?.lat, lng: demo?.lng }) : demo;
   const listing = object ? buildListing(object) : null;
   if (!listing) {
     return (
@@ -30,5 +30,8 @@ export function LiveListing({ id, demo }: { id: string; demo: PropertyObject | n
       </div>
     );
   }
-  return <PublicListingView listing={listing} photos={object?.photos} />;
+  return <PublicListingView
+      listing={listing}
+      photos={object?.photos}
+    />;
 }

@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { useLeadRows, useObjects } from "@/lib/cabinet";
 import { createStore } from "@/lib/local-store";
 import { T } from "@/lib/texts";
+import { draftPath, editPath } from "@/lib/paths";
 
 const b = T.ux.bell;
 const seenStore = createStore<{ id: string }>("kadastrio_seen");
@@ -44,10 +45,10 @@ export function TopTools({ search = true, add }: { search?: boolean; add?: { lab
     ...leads.filter((l) => l.status === "new").map((l) => ({ id: `lead-${l.id}`, kind: b.newLead, text: `${l.name}, ${l.role.toLowerCase()}`, href: "/leads" })),
     ...objects
       .filter((o) => o.status === "draft")
-      .map((o) => ({ id: `draft-${o.id}`, kind: b.draft, text: o.shortTitle, href: `/new?draft=${o.id}` })),
+      .map((o) => ({ id: `draft-${o.id}`, kind: b.draft, text: o.shortTitle, href: draftPath(o.id) })),
     ...objects
       .filter((o) => o.status !== "draft" && o.readiness < 60)
-      .map((o) => ({ id: `low-${o.id}`, kind: b.lowReadiness, text: `${o.shortTitle} · ${o.readiness} из 100`, href: `/new?edit=${o.id}` })),
+      .map((o) => ({ id: `low-${o.id}`, kind: b.lowReadiness, text: `${o.shortTitle} · ${o.readiness} из 100`, href: editPath(o.id) })),
   ];
   const seenIds = new Set(seen.map((s) => s.id));
   const fresh = notes.filter((n) => !seenIds.has(n.id));
@@ -72,7 +73,7 @@ export function TopTools({ search = true, add }: { search?: boolean; add?: { lab
             <div className="row spread" style={{ marginBottom: 6 }}>
               <b>{b.title}</b>
               {fresh.length ? (
-                <button type="button" className="linkbtn" onClick={() => seenStore.write([...seen, ...notes.map((n) => ({ id: n.id }))])}>
+                <button type="button" className="linkbtn" onClick={() => seenStore.write([...seen, ...fresh.map((n) => ({ id: n.id }))])}>
                   {b.markRead}
                 </button>
               ) : null}

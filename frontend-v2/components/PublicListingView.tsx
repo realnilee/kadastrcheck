@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { ViewTracker } from "@/components/ViewTracker";
 import { ChatWidget } from "@/components/ChatWidget";
@@ -7,10 +9,12 @@ import { PublicMap } from "@/components/PublicMap";
 import { StaticMap } from "@/components/StaticMap";
 import { T } from "@/lib/texts";
 import type { PublicListing } from "@/lib/types";
+import { objectPath } from "@/lib/paths";
 
 const p = T.pub;
 // Компонент работает и на сервере, и внутри клиентского LiveListing, поэтому читаем переменную напрямую
 const live = Boolean(process.env.NEXT_PUBLIC_API_BASE_URL);
+
 
 /** Публичная страница объекта: её видит покупатель без входа в кабинет. */
 export function PublicListingView({ listing, photos }: { listing: PublicListing; photos?: string[] }) {
@@ -22,7 +26,7 @@ export function PublicListingView({ listing, photos }: { listing: PublicListing;
             <i>К</i>
             {T.brand}
           </div>
-          <Link className="btn sm" href={`/objects/${listing.objectId}`}>
+          <Link className="btn sm" href={objectPath(listing.objectId)}>
             {p.back}
           </Link>
         </div>

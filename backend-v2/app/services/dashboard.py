@@ -2,7 +2,7 @@
 текущий период сравнивается с предыдущим такой же длины."""
 
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .. import db, schemas
 from . import formatting as fmt
@@ -11,6 +11,8 @@ from .report import readiness_score
 
 PERIODS = {"7d": 7, "30d": 30, "3m": 90}
 WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+# График «Заявки по дням»: последние CHART_DAYS календарных дней по Москве, последний столбец — сегодня
+CHART_DAYS = 14
 SOURCE_META = {
     "page": ("Страница", "#2b7bbf"),
     "telegram": ("Telegram", "#9cc9e8"),
@@ -44,7 +46,8 @@ def _shares(counts: dict[str, int]) -> list[int]:
 def build(user_id: int, period: str = "7d", now: float | None = None) -> schemas.Dashboard:
     """Карточки подписаны во фронтенде фиксированно («Заявок за неделю», «к прошлой неделе»,
     «за месяц»), поэтому считаются за свои окна независимо от period; period управляет только
-    графиком по дням недели и источниками заявок («последние 30 дней» и т.п.)."""
+    источниками заявок («последние 30 дней» и т.п.); график «Заявки по дням» — всегда последние
+    CHART_DAYS дней."""
     now = now or time.time()
     week, month = 7 * 86400, 30 * 86400
     days = PERIODS.get(period, 7)
@@ -58,10 +61,16 @@ def build(user_id: int, period: str = "7d", now: float | None = None) -> schemas
     prev_week = [l for l in leads if now - 2 * week <= l["created_at"] < now - week]
     in_chart = [l for l in leads if l["created_at"] >= chart_start]
 
-    by_weekday = [0] * 7
-    for l in in_chart:
-        by_weekday[datetime.fromtimestamp(l["created_at"], fmt.MSK).weekday()] += 1
-    hot = max(range(7), key=lambda i: by_weekday[i]) if any(by_weekday) else 0
+    today = datetime.fromtimestamp(now, fmt.MSK).date()
+    chart_days = [today - timedelta(days=CHART_DAYS - 1 - i) for i in range(CHART_DAYS)]
+    index = {day: i for i, day in enumerate(chart_days)}
+    by_day = [0] * CHART_DAYS
+    for l in leads:
+        i = index.get(datetime.fromtimestamp(l["created_at"], fmt.MSK).date())
+        if i is not None:
+            by_day[i] += 1
+    # Подпись: число месяца; у понедельника — ещё и день недели, чтобы читались недели
+    day_labels = [f"{WEEKDAYS[d.weekday()]} {d.day}" if d.weekday() == 0 else str(d.day) for d in chart_days]
 
     source_counts = {key: 0 for key in SOURCE_META}
     for l in in_chart:
@@ -80,7 +89,7 @@ def build(user_id: int, period: str = "7d", now: float | None = None) -> schemas
         gaps_count=sum(1 for s in scores if readiness.level(s) == "gaps"),
         views=views,
         views_delta=_delta_percent(views, views_prev),
-        leads_by_day=schemas.LeadsByDay(labels=WEEKDAYS, values=by_weekday, hot_index=hot),
+        leads_by_day=schemas.LeadsByDay(labels=day_labels, values=by_day, hot_index=CHART_DAYS - 1),
         sources=[
             schemas.LeadSourceShare(label=SOURCE_META[k][0], share=s, color=SOURCE_META[k][1])
             for k, s in zip(source_counts, shares)

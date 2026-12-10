@@ -10,6 +10,7 @@ import { removeObject, restoreObject } from "@/lib/storage";
 import { readinessLabels, statusChip, statusLabels, T, typeChip, typeLabels } from "@/lib/texts";
 import { toast } from "@/lib/toast";
 import { readinessLevel } from "@/lib/types";
+import { draftPath, editPath, objectPath } from "@/lib/paths";
 
 const t = T.objects.table;
 const u = T.ux.objects;
@@ -94,16 +95,16 @@ export function ObjectsTable() {
             <td>
               <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
                 {o.status === "draft" ? (
-                  <Link className="btn sm" href={`/new?draft=${o.id}`}>
+                  <Link className="btn sm" href={draftPath(o.id)}>
                     {t.resume}
                   </Link>
                 ) : (
-                  <Link className="btn sm" href={`/objects/${o.id}`}>
+                  <Link className="btn sm" href={objectPath(o.id)}>
                     {t.report}
                   </Link>
                 )}
                 {o.status !== "draft" ? (
-                  <Link className="ib sm" href={`/new?edit=${o.id}`} aria-label={`${u.editAria}: ${o.shortTitle}`} title={u.edit}>
+                  <Link className="ib sm" href={editPath(o.id)} aria-label={`${u.editAria}: ${o.shortTitle}`} title={u.edit}>
                     <Icon name="edit" />
                   </Link>
                 ) : null}
