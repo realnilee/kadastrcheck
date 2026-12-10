@@ -23,7 +23,8 @@ export default function RealMap({ pins, maxZoom = 12, label = "Карта объ
 
   useEffect(() => {
     if (!box.current || !pins.length) return;
-    const map = L.map(box.current, { zoomControl: true, attributionControl: attribution, scrollWheelZoom: false });
+    // zoomSnap 0 — дробный масштаб для плавного щипка; кнопки +/− по-прежнему меняют его на 1
+    const map = L.map(box.current, { zoomControl: true, attributionControl: attribution, scrollWheelZoom: false, zoomSnap: 0, zoomDelta: 1 });
     // Подпись Leaflet без флажка (по умолчанию в префиксе стоит флаг); ссылка на OpenStreetMap остаётся — её требует лицензия
     if (attribution) map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>');
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -44,7 +45,20 @@ export default function RealMap({ pins, maxZoom = 12, label = "Карта объ
       m.bindPopup(a);
     }
     map.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng] as [number, number])), { padding: [40, 40], maxZoom });
+
+    // Щипок двумя пальцами на тачпаде браузер присылает как wheel с ctrlKey: им приближаем карту
+    // плавно к точке под курсором. Обычная прокрутка двумя пальцами (без ctrlKey) по-прежнему листает
+    // страницу — поэтому scrollWheelZoom выключен.
+    const el = box.current;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault(); // иначе браузер масштабирует всю страницу
+      const zoom = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), map.getZoom() - e.deltaY * 0.01));
+      map.setZoomAround(map.mouseEventToContainerPoint(e as unknown as MouseEvent), zoom, { animate: false });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
+      el.removeEventListener("wheel", onWheel);
       map.remove();
     };
   }, [pins, maxZoom, attribution]);
